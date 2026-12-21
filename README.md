@@ -4,8 +4,12 @@
 
 > **Not a medical device. Not for diagnostic use: viewing and consultation only.**
 
-[Download](https://github.com/grtad/lastra/releases/latest) · [Website](https://lastra.cc/en/) ·
-[Italiano](https://lastra.cc/) · [☕ Buy me a coffee](https://www.buymeacoffee.com/merut82)
+<p>
+  <a href="https://github.com/grtad/lastra/releases/latest"><img alt="Download for Windows and Mac" src="https://img.shields.io/badge/Download_for_Windows_%26_Mac-ff944d?style=for-the-badge&logo=github&logoColor=1a0f06"></a>
+  <a href="https://lastra.cc/en/"><img alt="Website: lastra.cc" src="https://img.shields.io/badge/Website-lastra.cc-15171c?style=for-the-badge&labelColor=262a33"></a>
+  <a href="https://lastra.cc/"><img alt="Versione italiana" src="https://img.shields.io/badge/Versione_italiana-15171c?style=for-the-badge"></a>
+  <a href="https://www.buymeacoffee.com/merut82"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy_me_a_coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+</p>
 
 ![Lastra showing an axial CT slice of the cervical spine, with the list of series on the left](docs/images/v01-stack-1200.webp)
 
@@ -28,7 +32,6 @@ them.
   the point you choose.
 - **Export a study**, whole or by series, to a folder or a USB stick: the original files with their
   DICOMDIR, which open again in other viewers too.
-- **Add studies for comparison**
 - Screenshot of the whole viewing area with Ctrl+S
 - PDF reports stored on the disc, opened in a separate window.
 - Level reference lines: a line shows, on the other viewports, the level of the image you are looking at.
