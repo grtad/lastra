@@ -1,0 +1,106 @@
+/* ============ Design tokens — Lastra 1.2.0 ============
+   Valori copiati dalle tavole di progetto dell'interfaccia. Scuro sotto :root,
+   chiaro sotto :root[data-theme="light"]; l'attributo lo scrive ui/theme.ts. Gli altri file CSS
+   usano solo questi nomi: un colore esadecimale letterale fuori da qui è un difetto. */
+:root {
+  --bg: #0c0e12;
+  --panel: #14171d;
+  --raised: #20242c;
+  --hover: #252a34;
+  --line: #ffffff12;
+  --line-strong: #ffffff2e;
+  --text: #f0f3f8;
+  --muted: #929baa;
+  --accent: #ff944d;
+  --accent-soft: #ff944d14;
+  --accent-line: #ff944d60;
+  --active-ink: #281306;
+  --chrome: #191d24;
+  --inset: #0e1117;
+  --selection: #24201e;
+  --card: #1a1e26;
+  --tool: #a9b2c0;
+  --tool-off: #5a6474;
+  --warn: #ffb020;
+  --danger: #ff5d5d;
+  --danger-soft: #ff5d5d14;
+  --danger-strong: #c92f2f;
+  --viewport: #020203;
+  --ov-text: #939eaf;
+  /* Avviso sopra l'immagine: il viewport è nero anche nel tema chiaro, dove --warn (#9a4607)
+     sul nero scende a 3,2:1. Questo non cambia col tema. */
+  --ov-warn: #ffb020;
+  --ov-strong: #e6ebf3;
+  --ov-chip: #161b23b3;
+  --ov-edge: rgba(255, 255, 255, 0.03); /* filo interno delle celle sul nero del viewport */
+  --vp-accent: #ff944d;
+  --vp-accent-line: #ff944d60;
+  --plane-axial: #ffd23f;
+  --plane-sagittal: #ff5d5d;
+  --plane-coronal: #5ad27a;
+  --shadow-pop: 0 12px 32px #0008;
+  --sidebar-w: 340px;
+  --thumb-side: 96px; /* lato del riquadro miniatura in sidebar (autorun: passo MINIATURE) */
+  /* Ombre e inchiostri dei tasti: non erano token in lastra.css (erano esadecimali nelle regole) */
+  --on-danger: #ffffff;
+  --shadow-on: inset 0 1px 0 #ffffff24, 0 2px 8px #0003;
+  --shadow-seg: inset 0 0 0 1px var(--line), 0 2px 5px #0002;
+  --tool-size: 44px;
+  --icon-size: 22px;
+
+  /* Nessun font esterno (la CSP ha font-src 'self'); solo pesi 400, 600, 700 */
+  --sans: Inter, 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #eef5ff;
+  --panel: #ffffff;
+  --raised: #e2edff;
+  --hover: #d3e4ff;
+  --line: #bed3ee;
+  --line-strong: #9db4d0;
+  --text: #152c4d;
+  --muted: #48627f;
+  --accent: #1261e8;
+  --accent-soft: #1261e80e;
+  --accent-line: #1261e87a;
+  --active-ink: #ffffff;
+  --chrome: #e5efff;
+  --inset: #d8e7fc;
+  --selection: #e3eeff;
+  --card: #f4f8ff;
+  --tool: #315f9b;
+  --tool-off: #7a93b3;
+  --warn: #9a4607;
+  --danger: #c62828;
+  --danger-soft: #c6282814;
+  --danger-strong: #c62828;
+  --vp-accent: #65b4ff;
+  --vp-accent-line: #3f8ad5;
+  --shadow-pop: 0 12px 32px #17417833;
+  color-scheme: light;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  grid-template-rows: 56px 1fr 46px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}

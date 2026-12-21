@@ -1,0 +1,11 @@
+# Manifest di prova per `--sottosequenza --rossi-attesi` (usato da scripts/test-verifica-autorun.mjs).
+# Inventario esatto: tre passi nuovi.
+prefisso CHIUDI-STUDIO-
+CHIUDI-STUDIO-A
+CHIUDI-STUDIO-B
+CHIUDI-STUDIO-C
+# A e B sono attesi rossi (A con due controlli assegnati, B con uno); C resta verde.
+rosso CHIUDI-STUDIO-A: X ancora servito
+rosso CHIUDI-STUDIO-A: indice non svuotato
+
+rosso CHIUDI-STUDIO-B: 403 atteso

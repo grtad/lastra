@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <!-- Permessi dell'app e dei suoi helper (principale, GPU, Renderer, generico) sotto il runtime
+         rinforzato. Il solo che serve: V8 genera codice (JIT e WebAssembly) in pagine MAP_JIT, e
+         senza questo permesso il processo muore al primo codice compilato. È l'elenco che
+         @electron/osx-sign e Chromium (chrome/app/app-entitlements.plist, helper-gpu e
+         helper-renderer) danno a questi processi. Non si chiedono camera, microfono, Bluetooth,
+         USB, posizione e stampa che osx-sign aggiunge all'app per difetto: Lastra non li usa. -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+  </dict>
+</plist>

@@ -1,0 +1,656 @@
+/* ============ Corpo ============
+   Griglia della pagina (tavola Main): la sidebar scende fino in fondo e la barra di stato sta
+   sotto i soli riquadri. `#content` resta nel DOM ma non fa scatola (`display: contents`): i suoi
+   figli si collocano direttamente nella griglia del body, che ha le righe 56/1fr/46 di tokens.css.
+   340 px (prima 292): su un PC Windows reale miniature e testo delle serie risultavano piccoli,
+   con la card per metà vuota. */
+body {
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+}
+
+#topbar {
+  grid-column: 1 / -1;
+}
+
+#content {
+  display: contents;
+}
+
+#sidebar {
+  grid-column: 1;
+  grid-row: 2 / 4;
+}
+
+#viewports {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+#statusbar {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+/* ============ Sidebar studi ============
+   Valori delle tavole di progetto dell'interfaccia, applicati ai nomi di classe già esistenti
+   (l'autorun legge `.series-item`, `.series-info`, `.series-meta`, `.series-desc`, `.thumb`). */
+
+#sidebar {
+  position: relative;
+  display: grid;
+  /* Intestazione, lista che scorre, nota dei gesti appuntata in fondo. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+#sidebar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 16px;
+  color: var(--muted);
+  font: 600 12px var(--sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Numero di studi aperti, non di serie. */
+#sidebar-head .count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  font: 600 12px var(--mono);
+}
+
+#study-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---- Stato vuoto: istruzione e riquadro di drop ---- */
+.sidebar-empty {
+  display: grid;
+  gap: 10px;
+  padding: 28px 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.sidebar-empty strong {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.sidebar-empty b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar-drop {
+  padding: 14px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.sidebar-drop svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto 6px;
+  color: var(--tool);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Blocco studio: paziente, ID · data, modalità + descrizione ---- */
+.study-card {
+  border-bottom: 1px solid var(--line);
+}
+
+.study-head {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px 12px;
+}
+
+/* La crocetta che chiude il solo studio (1.3.8, Q1 b) e «Esporta» (1.3.9), che ha lo stesso stile: in alto
+   a destra, fuori dal flusso, visibili al passaggio del mouse sulla card, al fuoco da tastiera e con la
+   conferma (o il pannello) aperta. Nascosti con la sola opacità: niente cambia di posto e gli screenshot
+   senza mouse restano quelli di prima. Il fondo del pannello copre un nome lungo che finisse sotto.
+   Spenti (`aria-disabled`), attenuati e con il motivo nel tooltip. */
+.study-close,
+.study-export {
+  position: absolute;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--tool);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+
+.study-close {
+  right: 8px;
+}
+
+/* «Esporta»: un posto a sinistra della crocetta. */
+.study-export {
+  right: 40px;
+}
+
+.study-close svg,
+.study-export svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.study-card:hover .study-close,
+.study-close:focus-visible,
+.study-close.open,
+.study-card:hover .study-export,
+.study-export:focus-visible,
+.study-export.open {
+  opacity: 1;
+}
+
+.study-close:hover:not([aria-disabled='true']),
+.study-close:focus-visible:not([aria-disabled='true']),
+.study-close.open {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.study-export:hover:not([aria-disabled='true']),
+.study-export:focus-visible:not([aria-disabled='true']),
+.study-export.open {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.study-close:focus-visible,
+.study-export:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.study-card:hover .study-close[aria-disabled='true'],
+.study-close[aria-disabled='true']:focus-visible,
+.study-card:hover .study-export[aria-disabled='true'],
+.study-export[aria-disabled='true']:focus-visible {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Il pannello dell'esportazione: le forme della conferma (`.confirm`, `topbar.css`), nel flusso della card
+   sotto la testata. Non usa la classe `.confirm`: `ui/tastiera.ts` cede tutte le scorciatoie finché
+   esiste un elemento `.confirm`, e il pannello resta aperto per i minuti di un'esportazione. */
+.export-panel {
+  display: grid;
+  gap: 10px;
+  margin: 0 8px 10px;
+  padding: 14px 14px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+}
+
+.export-panel strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.export-panel p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.export-panel .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.export-gruppo {
+  display: grid;
+  gap: 4px;
+}
+
+.export-intestazione {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.export-riga {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.export-riga input {
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.export-nome {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-n {
+  flex-shrink: 0;
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.export-panel .export-totale {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.export-panel .export-rifiuto {
+  color: var(--warn);
+}
+
+.export-panel .export-cartella {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.export-panel[data-attenzione] strong {
+  color: var(--warn);
+}
+
+.btn.btn-primary {
+  color: var(--active-ink);
+  background: var(--accent);
+}
+
+.btn.btn-primary:hover {
+  filter: brightness(1.1);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* La conferma della crocetta (Q2 b): le forme della conferma della barra (`topbar.css`), ma nel
+   flusso della card, sotto la testata, larga quanto la sidebar. */
+.confirm.confirm-studio {
+  position: static;
+  min-width: 0;
+  margin: 0 8px 10px;
+}
+
+.confirm.confirm-studio::before {
+  display: none;
+}
+
+.study-patient {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.study-id,
+.study-birth {
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.study-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.study-line .desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modality {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 11px/1.5 var(--mono);
+  letter-spacing: 0.04em;
+}
+
+/* Referti PDF dello studio: un chip per documento sotto la riga dello studio.
+   `hidden` lo toglie quando lo studio non ne ha, senza ricostruire nulla. */
+.study-docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.study-docs[hidden] {
+  display: none;
+}
+
+.doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font: 12px var(--sans);
+  cursor: pointer;
+}
+
+.doc-chip:hover {
+  background: var(--hover);
+}
+
+.doc-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.doc-chip svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+.doc-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lettura del disco in corso: `hidden` lo mostra o lo toglie senza ricostruire nulla. */
+.study-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.study-loading[hidden] {
+  display: none;
+}
+
+.study-loading::before {
+  content: '';
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---- Card serie ---- */
+.series-item {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 8px 8px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+/* Lo spazio fra intestazione, card e fondo dello studio sta sui margini: le card si
+   inseriscono e si spostano da sole nel DOM, un contenitore in più complicherebbe la
+   riconciliazione. */
+.study-head + .series-item {
+  margin-top: 10px;
+}
+
+.series-item:last-child {
+  margin-bottom: 12px;
+}
+
+.series-item:hover {
+  background: var(--hover);
+}
+
+.series-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.series-item.active {
+  background: var(--selection);
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--accent-line);
+}
+
+.series-item.active .series-desc {
+  color: var(--accent);
+}
+
+/* Riquadro fisso della miniatura: tiene allineata la colonna del testo qualunque sia il
+   rapporto dell'immagine. 96 px (prima 56): su un PC Windows reale la miniatura era un francobollo.
+   Il fondo è quello del viewport, nero in entrambi i temi. */
+.thumb-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--thumb-side);
+  height: var(--thumb-side);
+  flex: none;
+  background: var(--viewport);
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+/* Miniatura in attesa: finché la canvas non porta `data-thumb-ready` il riquadro mostra
+   `…`. Solo CSS, così `thumbnails.ts` non cambia e la canvas, posizionata, copre il segno non
+   appena disegna. */
+.thumb-box:has(.thumb:not([data-thumb-ready]))::before {
+  content: '…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+.thumb {
+  position: relative;
+  /* `!important` perché `loadImageToCanvas` di Cornerstone (`thumbnail: true`) scrive uno stile
+     inline `width/height = canvas / devicePixelRatio px` sulla canvas: a scala 1 la miniatura
+     copriva l'intera card. Una regola di classe perde contro lo stile inline.
+     Con `auto` la canvas — replaced element con rapporto intrinseco (`imageAspect: true` in
+     `sidebar.ts` le dà quello dell'immagine) — si adatta al riquadro conservando il rapporto:
+     niente letterbox proprio della canvas, resta solo il nero che è contenuto dell'immagine. */
+  width: auto !important;
+  height: auto !important;
+  /* In pixel, non in percentuale: `max-height: 100%` dentro una griglia a righe `auto` non si
+     risolve, e all'autorun una CR alta usciva 94×188 dal riquadro da 96. I 2 px sono i bordi. */
+  max-width: calc(var(--thumb-side) - 2px);
+  max-height: calc(var(--thumb-side) - 2px);
+  display: block;
+}
+
+.series-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.series-desc {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.series-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.badge-mpr {
+  padding: 3px 5px;
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  color: var(--accent);
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.04em;
+}
+
+/* Geometria stimata da un solo header di campione (indice dal DICOMDIR): il badge deve
+   distinguersi a colpo d'occhio da un giudizio dato sui dati veri, o la stima passerebbe per
+   certezza. Bordo tratteggiato: si vede che è un pronostico. */
+.badge-mpr.badge-mpr-stima {
+  border-style: dashed;
+}
+
+/* Strato spesso rispetto al pixel (`mprQuality: 'coarse'`): la ricostruzione si
+   fa ma esce grezza lungo la normale. Colore attenuato: si distingue dal volume vero a colpo
+   d'occhio, e si combina con il tratteggio della stima. */
+.badge-mpr.badge-mpr-grezza {
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+/* Indice della serie dentro lo studio, in alto a destra. Non toglie spazio al testo: la
+   descrizione sta a metà altezza della card. */
+.series-index {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* ---- Nota dei gesti, appuntata in fondo (la lista sopra scorre, questa no) ---- */
+.sidebar-note {
+  margin: 0;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.sidebar-note b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sidebar-note .badge-mpr {
+  padding: 2px 4px;
+  vertical-align: 1px;
+}
+
+/* ---- Riscontro per i soli file trascinati sulla sidebar ---- */
+#sidebar.drop-files::after {
+  content: attr(data-testo-rilascio); /* dal catalogo dei testi, vedi initDropZone */
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ---- Sidebar stretta: finestre sotto 1280 px ----
+   Qui cambiano solo i token e gli spazi: l'autorun gira a finestra grande, dove il riquadro
+   resta da 96 px. */
+@media (max-width: 1279px) {
+  :root {
+    --sidebar-w: 292px;
+    --thumb-side: 80px;
+  }
+
+  .study-head {
+    padding: 12px 14px 10px;
+  }
+
+  .series-item {
+    margin: 0 6px 8px;
+  }
+
+  .study-head + .series-item {
+    margin-top: 8px;
+  }
+
+  .series-item:last-child {
+    margin-bottom: 10px;
+  }
+}

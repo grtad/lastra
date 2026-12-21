@@ -1,0 +1,3 @@
+# Manifest di prova per la sola `--sottosequenza` (nessun rosso atteso).
+prefisso CHIUDI-STUDIO-
+CHIUDI-STUDIO-C

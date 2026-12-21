@@ -1,0 +1,60 @@
+appId: it.gtaddei.lastra
+productName: Lastra
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  # dicom-parser porta le source map (dist/*.map): niente source map nel pacchetto (P10).
+  - "!**/*.map"
+asar: true
+# Licenza e avvisi di terzi: in copia dentro l'app (<resources>/legale/), da dove l'app li legge, su
+# entrambi i sistemi. Accanto a Lastra.exe (extraFiles, solo Windows) e nella cartella Licences del dmg
+# (la riempie build-mac.sh) stanno invece fuori dall'app, dove li trova chi scarica il pacchetto.
+extraResources:
+  - from: LICENSE.md
+    to: legale/LICENSE.md
+  - from: ADDITIONAL-TERMS.md
+    to: legale/ADDITIONAL-TERMS.md
+  - from: THIRD-PARTY-NOTICES.txt
+    to: legale/THIRD-PARTY-NOTICES.txt
+win:
+  extraFiles:
+    - from: LICENSE.md
+      to: LICENSE.md
+    - from: ADDITIONAL-TERMS.md
+      to: ADDITIONAL-TERMS.md
+    - from: THIRD-PARTY-NOTICES.txt
+      to: THIRD-PARTY-NOTICES.txt
+  icon: build/icon.png
+  target:
+    - target: dir
+      arch: [x64]
+    - target: zip
+      arch: [x64]
+mac:
+  # Il pacchetto Mac di Electron non porta dentro Electron.app i suoi avvisi (la distribuzione li tiene
+  # accanto all'app): si aggiungono in legale/, come su Windows stanno accanto a Lastra.exe.
+  extraResources:
+    - from: node_modules/electron/dist/LICENSE
+      to: legale/LICENSE.electron.txt
+    - from: node_modules/electron/dist/LICENSES.chromium.html
+      to: legale/LICENSES.chromium.html
+  icon: build/icon.png
+  identity: null
+  target:
+    - target: dir
+      arch: [arm64]
+# Il dmg lo lancia build-mac.sh sull'app già firmata e timbrata (`--prepackaged`); firma e notarizzazione
+# del dmg le fa lo script. Sfondo: build/background.tiff, preso da sé.
+dmg:
+  title: Lastra ${version}
+  artifactName: Lastra-${version}-mac-${arch}.${ext}
+  writeUpdateInfo: false
+  iconSize: 96
+  contents:
+    - { x: 170, y: 165 }
+    - { x: 430, y: 165, type: link, path: /Applications }
+    - { x: 300, y: 310, type: dir, path: release/dmg-licenze, name: Licences }
+npmRebuild: false
+electronLanguages: [it, en-US]

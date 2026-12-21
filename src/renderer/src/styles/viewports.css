@@ -1,0 +1,294 @@
+/* ---- Griglia viewport ---- */
+#viewports {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  background: var(--bg);
+  padding: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---- Piano singolo in MPR ----
+   Le celle non in primo piano escono dalla griglia e vanno fuori schermo con le misure che
+   avevano (width/height inline fissate da focusCell): mai display:none, perché il crosshair del
+   piano visibile si disegna con la diagonale e il centro degli altri due viewport. Il
+   contenitore ha position/overflow perché le celle a -10000 px non mostrino barre di
+   scorrimento (`position` e `overflow` di `#viewports`, sopra). */
+.cell.cell-offscreen {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+}
+
+/* Il riquadro è nero in entrambi i temi (`--viewport`) e senza bordo chiaro: solo un filo
+   appena visibile (`--ov-edge`, bianco al 3 %: non cambia col tema, perché il fondo è sempre nero). */
+.cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--viewport);
+  box-shadow: inset 0 0 0 1px var(--ov-edge);
+  overflow: hidden;
+}
+
+.cell .vp {
+  position: absolute;
+  inset: 0;
+}
+
+/* Tacche di collimazione: firma del viewport attivo */
+.ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ticks span {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 0 solid var(--vp-accent);
+}
+
+.ticks span:nth-child(1) { top: 3px; left: 3px; border-top-width: 2px; border-left-width: 2px; }
+.ticks span:nth-child(2) { top: 3px; right: 3px; border-top-width: 2px; border-right-width: 2px; }
+.ticks span:nth-child(3) { bottom: 3px; left: 3px; border-bottom-width: 2px; border-left-width: 2px; }
+.ticks span:nth-child(4) { bottom: 3px; right: 3px; border-bottom-width: 2px; border-right-width: 2px; }
+
+.cell.active .ticks {
+  opacity: 1;
+}
+
+/* Cornice del riquadro attivo solo nei layout a più riquadri (`data-multi`, scritto da
+   `buildCells`): con un riquadro solo non dice niente. Le tacche restano sempre. */
+#viewports[data-multi] .cell.active {
+  box-shadow: inset 0 0 0 2px var(--vp-accent-line);
+}
+
+/* `[data-layout]` pareggia la specificità della cornice attiva (che la precede) e vince per
+   ordine: il bersaglio del trascinamento deve prevalere anche sul riquadro attivo. */
+#viewports[data-layout] .cell.drop-target {
+  box-shadow: inset 0 0 0 2px var(--vp-accent);
+}
+
+.ov {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--ov-text);
+  font: 12px/1.75 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* Prima riga di ogni angolo in rilievo: paziente in alto a sinistra, modalità · serie in
+   alto a destra. Solo CSS: i nodi delle righe restano quelli di `overlays.ts`. */
+.ov-tl > div:first-child,
+.ov-tr > div:first-child {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ov-strong);
+}
+
+.ov-tl { top: 12px; left: 16px; }
+.ov-tr { top: 12px; right: 0; left: 0; padding: 0 16px; text-align: right; }
+.ov-bl { bottom: 14px; left: 16px; }
+
+/* Ogni angolo alto tiene la sua metà del riquadro: nelle celle strette (MPR a 1366 px, circa 500 px
+   l'una) il nome del paziente e la descrizione della serie si scrivevano uno sopra l'altro. Le
+   righe troppo lunghe finiscono con l'ellissi; il testo completo resta nel DOM. */
+.ov-tl { max-width: calc(50% - 24px); }
+.ov-tl > div,
+.ov-tr > div:not(.warn-tag) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-tr > div:not(.warn-tag) { margin-left: calc(50% - 8px); }
+.ov-br { bottom: 14px; right: 16px; text-align: right; }
+
+/* «Allinea qui»: il badge sotto `IM n/tot`, nel colore d'accento del riquadro come il tag di piano. */
+.ov-bl > .badge-allinea {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--vp-accent);
+}
+
+/* In MPR il tag del piano occupa il bordo alto: i dati scendono sotto. */
+#viewports[data-layout='mpr'] .ov-tl,
+#viewports[data-layout='mpr'] .ov-tr { top: 40px; }
+
+/* Riquadri con pazienti diversi: l'overlay del paziente prende fondo e bordo, perché è il
+   dato a più alto rischio quando si confrontano due studi. Classe scritta da `overlays.ts`. */
+.ov-tl.patient-box {
+  top: 10px;
+  left: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--vp-accent-line);
+  border-radius: 6px;
+  background: var(--ov-chip);
+}
+
+/* Un riquadro ancora vuoto non ha da mostrare un riquadro vuoto. */
+.ov-tl.patient-box:empty {
+  display: none;
+}
+
+.ov-tl.patient-box > div:first-child {
+  color: var(--vp-accent);
+}
+
+/* MPR grezza: l'avviso sotto il tag di piano, al centro. È una riga di `.ov-tr` (l'autorun
+   la legge lì), portata fuori dal flusso: `.ov-tr` copre tutta la larghezza del riquadro, quindi
+   `left: 50%` è il centro. I dati si abbassano per fargli posto (classe `mpr-grezza` sulla cella). */
+.ov-tr > .warn-tag {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ov-warn);
+  white-space: nowrap;
+}
+
+#viewports[data-layout='mpr'] .cell.mpr-grezza .ov-tl,
+#viewports[data-layout='mpr'] .cell.mpr-grezza .ov-tr { top: 62px; }
+
+.orient-tag {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border: 1px solid var(--vp-accent-line);
+  border-radius: 6px;
+  background: var(--ov-chip);
+  color: var(--vp-accent);
+  font: 600 11px/1.5 var(--mono);
+  letter-spacing: 0.08em;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Pallino del colore con cui questo piano è disegnato negli altri riquadri. */
+.orient-tag::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--plane);
+}
+
+.orient-tag.axial { --plane: var(--plane-axial); }
+.orient-tag.sagittal { --plane: var(--plane-sagittal); }
+.orient-tag.coronal { --plane: var(--plane-coronal); }
+
+.cell .drop-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.18);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cell.has-image .drop-hint {
+  display: none;
+}
+
+/* Messaggio centrale del primo riquadro: app vuota o lettura del disco in corso. Lo crea
+   `layout.ts` solo in `vp-1`; con il messaggio acceso l'invito a trascinare una serie tace. */
+.viewport-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ov-text);
+  pointer-events: none;
+}
+
+.viewport-empty[hidden] {
+  display: none;
+}
+
+.viewport-empty svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: var(--tool-off);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viewport-empty strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ov-strong);
+}
+
+.viewport-empty span {
+  max-width: 46ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cell.has-image .viewport-empty,
+.cell:has(.viewport-empty:not([hidden])) .drop-hint {
+  display: none;
+}
+
+/* Fotogramma di cattura (screenshot dell'intera area, `viewer/screenshot.ts`).
+   L'evidenza del riquadro attivo — tacche ambra e bordo — dice a chi lavora dove agiranno la
+   rotella e gli strumenti: in un'immagine da allegare a una relazione è solo un segno che
+   nessuno sa leggere, e per giunta sta sopra l'anatomia. Il suggerimento di trascinamento dei
+   riquadri vuoti è un invito all'uso, non un contenuto. Le transizioni vanno spente perché la
+   cattura arriva due fotogrammi dopo l'aggiunta della classe: con l'opacità delle tacche in
+   dissolvenza da 0.15 s le prenderebbe a metà strada. */
+#viewports.capturing .ticks {
+  opacity: 0;
+}
+
+#viewports.capturing .cell.active {
+  box-shadow: inset 0 0 0 1px var(--ov-edge);
+}
+
+/* L'avviso del primo avvio sta sopra i riquadri e non è di #viewports: fuori dal PNG (1.4.0) */
+body:has(#viewports.capturing) #primo-avvio {
+  visibility: hidden;
+}
+
+#viewports.capturing .drop-hint {
+  display: none;
+}
+
+#viewports.capturing * {
+  transition: none !important;
+}
+
+
+/* Riquadro senza immagine (tavola Vuota): niente tacche di collimazione né zoom "100%" su un
+   viewport che non mostra nulla. `visibility` e non `display`: le misure dei nodi restano. */
+.cell:not(.has-image) .ticks,
+.cell:not(.has-image) .ov-br {
+  visibility: hidden;
+}

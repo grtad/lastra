@@ -1,0 +1,89 @@
+/* ============ Selezione, caret, scrollbar ============
+   Tutto sui token, così segue il tema. Con `scrollbar-width` e `scrollbar-color` Chromium ignora
+   i `::-webkit-scrollbar`, che per questo non ci sono. */
+html {
+  caret-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent-line);
+  color: var(--text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ============ Fuoco da tastiera ============
+   Anello di 2 px in accento ovunque; dentro le barre, dove il bordo sarebbe ritagliato dal
+   contenitore, l'anello rientra (offset negativo). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#topbar :focus-visible,
+#statusbar :focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    /* La striscia indeterminata della barra di avanzamento è un'animazione, non una
+       transition: senza questa riga prefers-reduced-motion la lascerebbe scorrere lo stesso. */
+    animation: none !important;
+  }
+}
+
+/* ============ Chiusura incompleta ============
+   Strato opaco su tutta la finestra: nessun pixel dello studio chiuso resta visibile. */
+#copertura {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+/* ============ Avviso al primo avvio (1.4.0) ============
+   Sopra i riquadri e non sopra barra e sidebar: finché è lì si può già aprire un disco. */
+#primo-avvio {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 15;
+  display: grid;
+  gap: 12px;
+  width: min(460px, calc(100vw - 40px));
+  padding: 22px 24px;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#primo-avvio strong {
+  font-size: 18px;
+}
+
+#primo-avvio .formula {
+  font-weight: 600;
+}
+
+.btn.btn-primario {
+  justify-self: end;
+  background: var(--accent);
+  color: var(--active-ink);
+}

@@ -1,0 +1,3 @@
+TOOL-INIZIALE: ok (OK)
+CLOSE-ALL: tutto chiuso (OK)
+MISURA: prima N ms (OK)

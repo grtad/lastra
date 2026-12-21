@@ -1,0 +1,349 @@
+/* ============ Barra di stato ============ */
+/* Layout delle tavole di progetto (Main, Mpr, Vuota, Attesa, Avvisi): serie precedente/successiva, in MPR il
+   segmento MIP, uno slot unico che mostra messaggio, avanzamento o suggerimento, poi cartella e
+   zoom. L'altezza (46 px) la fissa il grid-template-rows del body. Le regole di base che le tavole
+   danno a button, svg e [hidden] qui sono ripetute dentro #statusbar, così la barra non dipende
+   da chi le scrive nel reset globale. */
+#statusbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Senza, la colonna implicita del body prende come minimo la larghezza naturale del suggerimento
+     (nowrap) e la barra esce dalla finestra: min-width non cambia il contributo di contenuto di
+     un flex item, quindi serve sul footer e non solo sullo slot. */
+  min-width: 0;
+  padding: 0 6px 0 4px;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+  font: 12px var(--sans);
+  color: var(--muted);
+}
+
+/* :where() azzera la specificità: sono basi, e le regole di classe qui sotto devono batterle. */
+:where(#statusbar button) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+}
+
+:where(#statusbar button:disabled) {
+  cursor: default;
+}
+
+:where(#statusbar svg) {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+}
+
+#statusbar [hidden] {
+  display: none !important;
+}
+
+:where(#statusbar strong) {
+  font-weight: 600;
+  color: var(--text);
+}
+
+:where(#statusbar .mono) {
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tasti a sola icona (frecce serie, zoom): 44 px */
+.sb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: var(--tool-size);
+  min-height: var(--tool-size);
+  padding: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.sb-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sb-btn:disabled {
+  color: var(--tool-off);
+}
+
+.sb-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  flex-shrink: 0;
+  background: var(--line-strong);
+}
+
+.series-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* ============ Segmento MIP (in MPR) ============ */
+.mip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mip-label {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mip-label.mip-unit {
+  letter-spacing: 0;
+}
+
+.seg-group {
+  display: flex;
+  gap: 2px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 100%;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tool);
+}
+
+.seg:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.seg[aria-pressed='true'] {
+  color: var(--active-ink);
+  background: var(--accent);
+}
+
+/* ============ Slot: messaggio, avanzamento, suggerimento ============ */
+.status-slot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Un solo contenuto per volta: la priorità la dice data-mode (statusbar.ts). Le barre di
+   avanzamento non si nascondono con l'attributo hidden (l'autorun lo legge per sapere se la
+   scansione è in corso) ma qui, con il CSS. */
+#status-slot[data-mode='msg'] > :not(.status-line) {
+  display: none;
+}
+
+#status-slot[data-mode='progress'] > .status-line,
+#status-slot[data-mode='progress'] > .status-hint,
+#status-slot[data-mode='hint'] > .status-line {
+  display: none;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.status-line > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.status-icon svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.status-line.info .status-icon svg {
+  color: var(--accent);
+}
+
+.status-line.warn {
+  color: var(--warn);
+}
+
+.status-line.warn .status-icon svg {
+  color: var(--warn);
+}
+
+.status-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* ============ Cartella aperta ============ */
+.status-dir {
+  flex-shrink: 0;
+  max-width: 220px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font: 12px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sotto 1440 px (la barra di stato è larga quanto i riquadri, cioè la finestra meno la sidebar) il
+   chip cede spazio al messaggio: a 1280 px in MPR, con il segmento MIP, lo slot restava a zero.
+   Il percorso completo è nel tooltip. */
+@media (max-width: 1439px) {
+  .status-dir {
+    max-width: 120px;
+  }
+}
+
+/* ============ Zoom rapido ============ */
+.quick-zoom {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.quick-zoom output {
+  width: 52px;
+  text-align: center;
+  font: 600 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* ============ Avanzamento scansione ============ */
+/* Vive dentro lo slot, la cui altezza segue quella della barra (fissata dal grid-template-rows
+   del body): comparire/sparire (attributo hidden) non sposta i controlli a destra, che stanno
+   fuori dallo slot e non si restringono. */
+.scan-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.scan-progress-track {
+  position: relative;
+  width: 260px;
+  height: 6px;
+  flex: 0 1 260px;
+  background: var(--raised);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.scan-progress-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.25s ease-out;
+}
+
+/* Totale ancora sconosciuto (il cammino delle cartelle non è finito su almeno una sorgente):
+   niente percentuale finta, una striscia che scorre lo dichiara apertamente. La larghezza fissa
+   del riempimento batte quella impostata inline da JS grazie alla maggiore specificità di
+   selettore; l'inline va comunque rimosso quando si entra in questa modalità (vedi statusbar.ts),
+   altrimenti l'inline vince a sua volta al rientro in modalità determinata. */
+.scan-progress.indeterminate .scan-progress-fill {
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transition: none;
+  animation: scan-progress-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes scan-progress-sweep {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.scan-progress-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* «Annulla» dell'esportazione (1.3.9): fuori dallo slot, a riposo `hidden`, quindi i pixel della
+   barra non cambiano. Più basso di `.btn` per stare nella barra di stato. */
+#export-cancel {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  /* Un bordo: nel tema chiaro il fondo del tasto si confondeva con la barra e «Annulla» sembrava
+     testo, ed è il comando che deve restare sempre riconoscibile. */
+  border: 1px solid var(--line);
+}
+
+#export-cancel[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#export-cancel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Sotto 2080 px la barra di avanzamento si accorcia, con la stessa soglia della modalità compatta
+   della barra superiore: vedi SOGLIA_COMPATTA_PX in toolbar.ts */
+@media (max-width: 2079px) {
+  .scan-progress-track {
+    width: 200px;
+    flex-basis: 200px;
+  }
+}
