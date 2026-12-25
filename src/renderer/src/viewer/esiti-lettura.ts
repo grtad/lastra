@@ -143,8 +143,9 @@ export function testoErrore(err: unknown): string {
 
 function ridotto(testo: string): string {
   const pulito = testo
-    .replace(/(?:wadouri:)?dicomfs:\/\/[^\s'"]*/gi, '[url]')
-    .replace(/[^\s'"]*%(?:5c|2f)[^\s'"]*/gi, '[url]')
+    // Tutto fino allo spazio: apostrofi e parentesi di un nome di cartella non si codificano.
+    .replace(/(?:wadouri:)?dicomfs:\/\/\S+/gi, '[url]')
+    .replace(/\S*%(?:5c|2f)\S*/gi, '[url]')
     .replace(/\s+/g, ' ')
     .trim()
   return pulito.length > MAX_TESTO_ERRORE ? `${pulito.slice(0, MAX_TESTO_ERRORE)}…` : pulito

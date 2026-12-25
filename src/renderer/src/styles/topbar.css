@@ -624,6 +624,26 @@
   font-weight: 600;
 }
 
+#aggiornamenti {
+  display: grid;
+  gap: 8px;
+}
+
+#aggiornamenti label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#aggiornamenti input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#aggiornamenti p {
+  margin: 0;
+}
+
 #segnalazioni {
   display: grid;
   gap: 10px;
@@ -671,7 +691,7 @@
   gap: 8px;
 }
 
-#segnalazioni [role='status']:empty {
+:is(#aggiornamenti, #segnalazioni) [role='status']:empty {
   display: none;
 }
 

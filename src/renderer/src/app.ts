@@ -11,7 +11,7 @@ import { getEngine } from './viewer/engine'
 import { refreshCompletedSeries, resumePrefetchAll, showSeriesInViewport, suspendPrefetchAll } from './viewer/display'
 import { dimenticaSerie as dimenticaSerieDellaPassata, resetSeriesPasses } from './viewer/series-loader'
 import { proprietariDi, svuotaAppartenenza, svuotaSospese } from './viewer/appartenenza'
-import { cancelMprLoading, ingressiMpr, volumeIdFor } from './viewer/mpr'
+import { cancelMprLoading, exitMpr, ingressiMpr, volumeIdFor } from './viewer/mpr'
 import {
   chiudiIdDati,
   chiudiSessioneDati,
@@ -108,6 +108,11 @@ function applyIndexUpdate(update: StudiesUpdate): void {
     // riuserebbe invece di rifarlo, mostrando una ricostruzione bucata senza dirlo.
     if (!series.complete) {
       const volumeId = volumeIdFor(series.seriesInstanceUID)
+      // Tolto il volume sotto i tre piani, l'ingresso non finirebbe più e i piani resterebbero a metà.
+      if (state.layout === 'mpr' && state.mprSeriesUID === series.seriesInstanceUID) {
+        exitMpr()
+        setStatus(t('mpr.serieInCaricamento'), 'warn')
+      }
       if (cache.getVolumeLoadObject(volumeId)) cache.removeVolumeLoadObject(volumeId)
     }
   }

@@ -5,6 +5,7 @@ import { resumeSeriesPasses, riallineaPassata, startSeriesPass, stopSeriesPass, 
 import { emit, getSeries, on, setStatus, state } from './state'
 import { initLoadErrorWatch } from './load-errors'
 import { azzeraOrientamento } from './orientamento'
+import type { FotoPila } from './foto-pile'
 import { idDellaSessione, numeroSessione, provaChiusura, provaChiusuraStudio } from './sessione-stato'
 import { t } from '../../../shared/testi'
 
@@ -114,7 +115,7 @@ function nextApertura(viewportId: string): number {
 }
 
 /** Vero finché l'ultima apertura del viewport non ha azzerato l'orientamento: la camera mostrata è ancora della serie precedente. */
-function aperturaPendente(viewportId: string): boolean {
+export function aperturaPendente(viewportId: string): boolean {
   return aperture.has(viewportId)
 }
 
@@ -327,8 +328,11 @@ export async function refreshCompletedSeries(completed: SeriesInfo[]): Promise<v
   }
 }
 
-/** Mostra una serie in un viewport stack, partendo dalla prima immagine. */
-export async function showSeriesInViewport(viewportId: string, seriesUID: string): Promise<void> {
+/**
+ * Mostra una serie in un viewport stack, partendo dalla prima immagine. Con `foto` la rimette com'era prima di una
+ * caduta della scheda video (`recupero.ts`): stessa immagine, finestra, zoom e orientamento, senza ripetere gli avvisi.
+ */
+export async function showSeriesInViewport(viewportId: string, seriesUID: string, foto?: FotoPila): Promise<void> {
   const series = getSeries(seriesUID)
   if (!series) return
   const engine = getEngine()
@@ -336,9 +340,12 @@ export async function showSeriesInViewport(viewportId: string, seriesUID: string
   if (!vp) return
 
   state.assignments.set(viewportId, seriesUID)
+  const ritrovata = foto?.seriesUID === seriesUID ? series.imageIds.indexOf(foto.imageId) : -1
+  const ripresa = ritrovata >= 0 ? foto : undefined
+  const indice = Math.max(0, ritrovata)
   // Diagnostica: aprire una serie mentre il disco viene ancora letto è il momento in cui la
   // testina è più contesa, ed è la cosa che il registro deve poter spiegare.
-  void window.api.diagMark(
+  if (!ripresa) void window.api.diagMark(
     `serie aperta: n° ${series.seriesNumber ?? '?'} "${series.seriesDescription}" ` +
       `(${series.imageIds.length} immagini, scansioni attive: ${state.scans.size})`
   )
@@ -356,7 +363,7 @@ export async function showSeriesInViewport(viewportId: string, seriesUID: string
   try {
     // «Chiudi» è arrivato durante l'attesa, o il riquadro è stato ricreato dalla chiusura di uno
     // studio: niente da finalizzare e niente da dire in barra.
-    if ((await impilaNellaSessione(vp, series.imageIds, 0)) !== 'ok') return
+    if ((await impilaNellaSessione(vp, series.imageIds, indice)) !== 'ok') return
 
     // Se nel frattempo è partita un'altra richiesta sullo stesso viewport, questa ha appena
     // scritto la pila di una serie che l'utente ha già abbandonato: uscire e basta lascerebbe
@@ -384,7 +391,14 @@ export async function showSeriesInViewport(viewportId: string, seriesUID: string
     // pila nuova (CS-AGGANCIO(27), vedi `azzeraOrientamento`). Qui e non in `refreshCompletedSeries`,
     // che deve conservare l'orientamento delle serie già aperte (e salta il ripristino della camera
     // mentre un'apertura non ha finito).
-    azzeraOrientamento(vp)
+    if (ripresa) {
+      // Solo se l'immagine è arrivata: `setStack` non rigetta quando la lettura fallisce, e la camera di prima su un
+      // riquadro vuoto resterebbe nella presentazione, rimpicciolendo la serie alla riapertura.
+      if ((vp.getCornerstoneImage() as { imageId?: string } | undefined)?.imageId === ripresa.imageId) {
+        vp.setProperties(ripresa.proprieta)
+        vp.setCamera(ripresa.camera)
+      }
+    } else azzeraOrientamento(vp)
   } finally {
     chiudiApertura(viewportId, miaApertura)
   }
@@ -393,9 +407,11 @@ export async function showSeriesInViewport(viewportId: string, seriesUID: string
 
   // Sul lettore ottico ogni lettura contende la testina alla scansione, anche se la serie aperta
   // proviene da una sorgente già conclusa: la passata comincia solo a lettore libero.
-  if (state.scans.size === 0) startSeriesPass(seriesUID, 0)
+  if (state.scans.size === 0) startSeriesPass(seriesUID, indice)
 
-  if (!series.effectivePixelSpacing) {
+  if (ripresa) {
+    // La barra è di chi ha rimesso la serie.
+  } else if (!series.effectivePixelSpacing) {
     setStatus(t('misure.nonCalibrate', { serie: series.seriesDescription }), 'warn')
   } else if (series.detectorCalibration) {
     setStatus(t('misure.calibrazioneDetettore'), 'warn')

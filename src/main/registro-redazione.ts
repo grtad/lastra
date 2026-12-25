@@ -16,7 +16,7 @@
  * visibile la coda di un nome con una parentesi dentro: perciò chi conosce il percorso intero non passa di
  * qui, ma da `radicePerRegistro`.
  */
-import { radicePerRegistro, SEGNAPOSTO } from '../shared/percorso-registro'
+import { radicePerRegistro, SEGNAPOSTO, senzaIndirizzi } from '../shared/percorso-registro'
 
 const DENTRO = String.raw`(?:[^'"\n]|['"](?=[\p{L}\p{N}]))`
 const FINE = String.raw`(?=['"](?![\p{L}\p{N}])|\s\(|\s—|\s→|,\s|$)`
@@ -25,7 +25,7 @@ const UNC = new RegExp(String.raw`(?<![\\\w])\\\\[^\\\s'"]+\\${DENTRO}*?` + FINE
 const POSIX = new RegExp(String.raw`(?<=^|[\s'"(=])\/(?=[\p{L}\p{N}_.~\-])${DENTRO}*?` + FINE, 'gu')
 
 export function redigiPercorsi(testo: string): string {
-  return testo
+  return senzaIndirizzi(testo)
     .replace(UNC, SEGNAPOSTO)
     .replace(WINDOWS, (_m, unita: string, resto: string) => (resto === '' ? `${unita}:\\` : `${unita}:\\${SEGNAPOSTO}`))
     .replace(POSIX, SEGNAPOSTO)

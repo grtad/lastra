@@ -14,6 +14,9 @@
 
 export const SEGNAPOSTO = '[percorso]' // fuori catalogo: per il registro
 
+/** Gli identificativi delle immagini portano il percorso del file, codificato: in un messaggio d'errore non ci vanno. */
+export const senzaIndirizzi = (testo: string): string => testo.replace(/(?:\b\w+:)?\bdicomfs:\S+/gi, SEGNAPOSTO)
+
 /**
  * Un percorso assoluto **intero**, noto a chi scrive la riga: ne resta la sola unità (`D:\\`, `C:\\[percorso]`).
  * Non cerca dove finisce, quindi un nome con parentesi o apostrofi non ne esce.

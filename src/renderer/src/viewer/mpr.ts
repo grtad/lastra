@@ -21,13 +21,27 @@ import {
   stackViewportIds,
   teardownViewports
 } from './layout'
-import { emit, getSeries, setStatus, state } from './state'
+import { emit, getSeries, on, setStatus, state } from './state'
 import { ensureSeriesLoaded } from './series-loader'
 import { numeroSessione, provaChiusura } from './sessione-dati'
 import { applyCrosshairs, TG_MPR } from './tools'
 import { attachOverlays } from '../ui/overlays'
-import { avviaGestiMpr, interrompiGestoMpr, registraAmbienteMpr } from './diagnostica-mpr'
-import { linguaCorrente, t } from '../../../shared/testi'
+import { avviaGestiMpr, diagMpr, interrompiGestoMpr, registraAmbienteMpr } from './diagnostica-mpr'
+import { generazioneGrafica, incidenteInCorso, limiteTexture3D, nomeSistema } from './scheda'
+import { statoInvio } from './invio-blocchi'
+import {
+  annullaTentativo,
+  avanzaTentativo,
+  installaTentativi,
+  prendiTentativo,
+  seguiTentativo,
+  tentativoInCorso,
+  tentativoSu,
+  tentativoVivo,
+  volumeSullaScheda
+} from './tentativo-mpr'
+import { senzaIndirizzi } from '../../../shared/percorso-registro'
+import { linguaCorrente, t, tn } from '../../../shared/testi'
 import { OperazioniInVolo } from './operazioni'
 
 const ORIENTATIONS: Record<string, Enums.OrientationAxis> = {
@@ -76,6 +90,8 @@ let volumeInCaricamento: Types.IImageVolume | null = null
  * di serie: la testina è la risorsa scarsa, e chi non serve più la lascia.
  */
 export function cancelMprLoading(): void {
+  if (tentativoInCorso()) void window.api.misuraGrafica('uscita')
+  annullaTentativo()
   const volume = volumeInCaricamento
   volumeInCaricamento = null
   if (!volume) return
@@ -140,12 +156,13 @@ function montaViewportMpr(seriesUID: string): ReturnType<typeof getEngine> {
 }
 
 /**
- * Compone il messaggio di fine ingresso (blocco sincrono di `enterMpr`, estratto in funzione):
+ * Compone il messaggio di fine ingresso, quando il volume è sulla scheda o non può arrivarci per intero:
  * gli avvisi vanno tutti nel messaggio finale, composti. Non chiama `setStatus`.
  */
-function messaggioMprAttiva(series: SeriesInfo, seriesUID: string): { testo: string; warn: boolean } {
+function messaggioMprAttiva(series: SeriesInfo, seriesUID: string, mancanti: number): { testo: string; warn: boolean } {
   const ricostruita = getSeries(seriesUID) ?? series
   const avvisi: string[] = []
+  if (mancanti > 0) avvisi.push(tn('mpr.incompleta', mancanti, { totale: immaginiMpr(ricostruita).length }))
   // I centri delle slice sono al posto giusto, ma fra un piano e l'altro c'è interpolazione:
   // chi guarda un piano sfilacciato deve sapere che è la serie, non un difetto del programma.
   // L'overlay dei tre riquadri lo ripete finché l'MPR resta aperta (`ui/overlays.ts`).
@@ -162,6 +179,7 @@ function messaggioMprAttiva(series: SeriesInfo, seriesUID: string): { testo: str
   if (ricostruita.sourceLossy) {
     avvisi.push(t('mpr.avviso.fileNonLetti'))
   }
+  if (mancanti > 0) return { testo: avvisi.join('; '), warn: true }
   if (avvisi.length > 0) {
     return { testo: t('mpr.attivaConAvvisi', { serie: series.seriesDescription, avvisi: avvisi.join('; ') }), warn: true }
   }
@@ -198,12 +216,19 @@ export const ingressiMpr = new OperazioniInVolo(() => {
  * voxel mancanti restano vuoti, senza avviso. Né si riusa un volume non caricato per intero: l'uscita a lettura
  * in corso lo segna `cancelled`, Cornerstone non lo azzera mai, e riusato `successCallback` esce a ogni fetta
  * (`MPR-TETTO-PARZIALE`). Rifarlo costa poco: le immagini già in memoria si legano al volume nuovo e non si
- * rileggono.
+ * rileggono. Dalla 1.4.1 non basta nemmeno che sia letto: deve essere arrivato per intero sulla scheda di adesso.
  */
 function volumeRiusabile(volumeId: string): boolean {
   const volume = cache.getVolume(volumeId) as (Types.IImageVolume & { loadStatus?: { loaded?: boolean } }) | undefined
   if (!volume) return false
-  return volume.loadStatus?.loaded === true && volume.imageIds.every((id) => cache.isLoaded(id))
+  return volumeSullaScheda(volumeId) && volume.loadStatus?.loaded === true && volume.imageIds.every((id) => cache.isLoaded(id))
+}
+
+/** Un volume letto o inviato a metà non si riusa: a riquadri smontati se ne va, e le sue immagini restano in memoria. */
+export function sciogliVolumiIncompleti(): void {
+  for (const volume of cache.getVolumes() as Array<Types.IImageVolume | undefined>) {
+    if (volume && !volumeRiusabile(volume.volumeId)) cache.removeVolumeLoadObject(volume.volumeId)
+  }
 }
 
 function sciogliAltriVolumi(volumeId: string): void {
@@ -219,10 +244,14 @@ function sciogliAltriVolumi(volumeId: string): void {
  * pulsante della barra strumenti e chiamata diretta (fino alla 1.3.0 anche il doppio clic sulla
  * voce della sidebar, tolto nella 1.3.5).
  */
-/** Le manopole dell'autorun per l'MPR: solo il passo `MPR-TETTO-RETE` le tocca. */
+/** Le manopole dell'autorun per l'MPR, tutte spente in produzione. */
 export const provaMpr = {
   /** Nessuna stima del volume prima dell'ingresso, per provare la rete di sicurezza. */
-  senzaStima: false
+  senzaStima: false,
+  /** Nessun controllo del limite della scheda: il rosso di `GPU-LIMITE3D`. */
+  senzaLimite3D: false,
+  /** Il rosso di `GPU-SERIE-CRESCIUTA`: un volume nato con le immagini di prima passa per buono. */
+  senzaRifare: false
 }
 
 /**
@@ -297,9 +326,88 @@ function rifiutaIngresso(serie: SeriesInfo): void {
   setStatus(t('mpr.nonRicostruibile', { motivo: serie.mprNote ?? t('mpr.geometriaNonRegolare') }), 'warn')
 }
 
+/**
+ * Rifiuta la serie il cui volume supera, su uno dei tre lati, ciò che la scheda regge in una texture 3D. La profondità
+ * è il numero di immagini che andrebbero nel volume, non quello della serie.
+ */
+function rifiutaOltreIlLimite(serie: SeriesInfo): boolean {
+  const massimo = limiteTexture3D()
+  const n = immaginiMpr(serie).length
+  if (n > massimo) {
+    setStatus(t('mpr.troppeImmagini', { n, massimo, sistema: nomeSistema() }), 'warn')
+    return true
+  }
+  const rif = serie.instances.find((i) => (i.rows ?? 0) > 0 && (i.columns ?? 0) > 0)
+  const [colonne, righe] = [rif?.columns ?? 0, rif?.rows ?? 0]
+  if (Math.max(colonne, righe) > massimo) {
+    setStatus(t('mpr.immaginiTroppoGrandi', { colonne, righe, massimo, sistema: nomeSistema() }), 'warn')
+    return true
+  }
+  return false
+}
+
+/** Ingressi chiesti, e l'ultimo che si è preso i tre piani: uno più vecchio, tornato da una lettura lunga, si ritira. */
+let richieste = 0
+let ultimaMontata = 0
+
+/** Il messaggio che la barra mostra o ha mostrato per ultimo, e quando è arrivato. */
+let ultimoInBarra = ''
+let ultimoInBarraMs = 0
+let promemoria: ReturnType<typeof setInterval> | null = null
+
+/**
+ * La barra lascia un messaggio informativo per 8 secondi, e da un CD un volume ne chiede di più: finché si carica, il
+ * messaggio si rinnova. Un altro messaggio (il MIP, un avviso) prevale per il suo tempo, poi il caricamento torna: i tre
+ * piani hanno ancora zone vuote, e a dirlo è solo la barra. Resta sopra l'avviso di memoria piena, che ne dice la causa.
+ */
+function tieniInBarraIlCaricamento(): void {
+  if (promemoria) clearInterval(promemoria)
+  promemoria = setInterval(() => {
+    if (tentativoInCorso()) {
+      const caricamento = t('mpr.caricamentoVolume')
+      const attesa = ultimoInBarra === caricamento ? 5000 : 8000
+      if (!memoriaPienaDetta && performance.now() - ultimoInBarraMs >= attesa) setStatus(caricamento)
+    } else if (promemoria) {
+      clearInterval(promemoria)
+      promemoria = null
+    }
+  }, 1000)
+}
+
+/** Da chiamare una volta all'avvio: la scheda che non risponde riporta alle pile. */
+export function initMpr(): void {
+  on('status', (messaggio) => {
+    ultimoInBarra = (messaggio as { message: string }).message
+    ultimoInBarraMs = performance.now()
+  })
+  installaTentativi((tentativo, motivo) => {
+    const invio = statoInvio(tentativo.volumeId)
+    diagMpr('MPR-INTERROTTA', { motivo, blocchi: invio?.blocchi, attesaMassimaMs: invio?.attesaMassimaMs, mancanti: invio?.mancanti })
+    void window.api.misuraGrafica('interrotta')
+    exitMpr()
+    setStatus(t('mpr.interrotta'), 'warn')
+  })
+}
+
+/**
+ * Un volume in costruzione non si può togliere dalla memoria, e chi lo richiede riceve la costruzione di prima: se
+ * intanto la serie è cresciuta sarebbe un volume con meno immagini, dato per completo. Allora si rifà.
+ */
+async function creaVolume(volumeId: string, immagini: () => string[], voluto: () => boolean): Promise<Types.IImageVolume> {
+  const crea = (): Promise<Types.IImageVolume> => volumeLoader.createAndCacheVolume(volumeId, { imageIds: immagini() })
+  const volume = await crea()
+  const attese = new Set(immagini())
+  if (provaMpr.senzaRifare || !voluto() || (volume.imageIds.length === attese.size && volume.imageIds.every((id) => attese.has(id)))) return volume
+  cache.removeVolumeLoadObject(volumeId)
+  return crea()
+}
+
 async function entraInMpr(seriesUID: string): Promise<void> {
   const series = getSeries(seriesUID)
-  if (!series) return
+  // A scheda video caduta non c'è dove montare i tre piani.
+  if (!series || incidenteInCorso()) return
+  const grafica = generazioneGrafica()
+  const richiesta = ++richieste
   // Un ingresso appartiene alla sessione in cui è nato. Dopo «Chiudi» non scrive più
   // in barra e non tocca il layout, nemmeno se lo stesso UID è stato riaperto nel frattempo.
   const miaSessione = numeroSessione()
@@ -320,9 +428,10 @@ async function entraInMpr(seriesUID: string): Promise<void> {
       rifiutaIngresso(series)
       return
     }
-    setStatus(t('mpr.letturaSerie', { serie: series.seriesDescription, n: series.imageIds.length }))
+    setStatus(t('mpr.letturaSerie', { serie: series.seriesDescription, n: series.imageIds.length }), 'info', true)
     const completata = await ensureSeriesLoaded(series)
-    if (sessioneChiusa()) return
+    // Caduta la scheda durante la lettura, in MPR non si entra: potrebbe rifarlo, e la barra è del recupero.
+    if (sessioneChiusa() || ultimaMontata > richiesta || generazioneGrafica() !== grafica) return
     if (!completata) {
       setStatus(t('mpr.annullata'), 'warn')
       return
@@ -347,9 +456,12 @@ async function entraInMpr(seriesUID: string): Promise<void> {
     rifiutaIngresso(series)
     return
   }
+  const attuale = getSeries(seriesUID) ?? series
+  // Il limite della scheda viene prima di tutto e vale anche per un volume già costruito: oltre, la texture non nasce
+  // e i tre piani escono grigi.
+  if (!provaMpr.senzaLimite3D && rifiutaOltreIlLimite(attuale)) return
   // Un volume che non sta nella memoria delle immagini non entra, e lo si dice **prima** di
   // smontare i riquadri. Un volume già costruito e ancora intero c'è già stato: non si ricontrolla.
-  const attuale = getSeries(seriesUID) ?? series
   if (!provaMpr.senzaStima && !volumeRiusabile(volumeIdFor(seriesUID))) {
     const stima = stimaByteVolume(attuale, immaginiMpr(attuale))
     const tetto = cache.getMaxCacheSize()
@@ -360,16 +472,20 @@ async function entraInMpr(seriesUID: string): Promise<void> {
   }
   installaRete()
   const engine = montaViewportMpr(seriesUID)
+  ultimaMontata = richiesta
+  const volumeId = volumeIdFor(seriesUID)
+  const tentativo = prendiTentativo(seriesUID, volumeId)
+  void window.api.misuraGrafica(null)
 
   // Costruire il volume di una serie che sta su un CD dura secondi, e in quel tempo l'utente
   // può aver chiuso lo studio o scelto un'altra serie. `closeAll` azzera layout e mprSeriesUID,
   // un secondo enterMpr cambia il secondo: confrontarli dice se questa ricostruzione è ancora
   // quella attesa. Senza il controllo si proseguiva su viewport già distrutti da
   // teardownViewports, annunciando alla UI un MPR inesistente — barra strumenti e sidebar in
-  // modalità MPR sopra un layout 1x1 vuoto.
-  const stillWanted = (): boolean => !sessioneChiusa() && state.layout === 'mpr' && state.mprSeriesUID === seriesUID
+  // modalità MPR sopra un layout 1x1 vuoto. Il tentativo distingue anche due ingressi sulla stessa serie.
+  const superato = (): boolean => !provaChiusura.senzaSessioneMpr && !tentativoVivo(tentativo)
+  const stillWanted = (): boolean => !sessioneChiusa() && !superato() && state.layout === 'mpr' && state.mprSeriesUID === seriesUID
 
-  const volumeId = volumeIdFor(seriesUID)
   try {
     sciogliAltriVolumi(volumeId)
     // A riquadri smontati: un volume che ha perso immagini si rifà, e le rilegge.
@@ -377,14 +493,24 @@ async function entraInMpr(seriesUID: string): Promise<void> {
     let volume = cache.getVolume(volumeId)
     if (!volume) {
       setStatus(t('mpr.caricamentoVolume'))
-      volume = await volumeLoader.createAndCacheVolume(volumeId, { imageIds: immaginiMpr(getSeries(seriesUID) ?? series) })
+      tieniInBarraIlCaricamento()
+      volume = await creaVolume(volumeId, () => immaginiMpr(getSeries(seriesUID) ?? series), stillWanted)
     }
-    if (!stillWanted()) return
+    if (!stillWanted()) {
+      // Nato dopo che nessuno lo voleva più: in memoria terrebbe legate le sue immagini. Se un ingresso più nuovo aspetta
+      // lo stesso volume, è suo.
+      if (!tentativoSu(volumeId) && cache.getVolume(volumeId) === volume) cache.removeVolumeLoadObject(volumeId)
+      return
+    }
     // Caricamento progressivo: le ricostruzioni compaiono mentre le slice arrivano.
     // Il riferimento va tenuto prima di avviare: `load()` ritorna subito e da qui in poi
     // l'unico modo di fermare la lettura è `cancelMprLoading()`.
     volumeInCaricamento = volume
-    volume.load(() => undefined)
+    registraAmbienteMpr(volume)
+    volume.load((...args: unknown[]) => {
+      const esito = args[0] as { framesProcessed?: number; totalNumFrames?: number }
+      if (esito.framesProcessed === esito.totalNumFrames) avanzaTentativo()
+    })
 
     await setVolumesForViewports(engine, [{ volumeId }], [...MPR_IDS])
     if (!stillWanted()) return
@@ -392,15 +518,17 @@ async function entraInMpr(seriesUID: string): Promise<void> {
     // camere dei viewport, e prima di setVolumesForViewports non c'è nulla da leggere.
     applyCrosshairs()
     engine.renderViewports([...MPR_IDS])
-    registraAmbienteMpr()
+    seguiTentativo(tentativo, volume, (mancanti) => finito(series, seriesUID, mancanti))
   } catch (err) {
     // teardownViewports() è già passato: senza un ripiego esplicito restano tre riquadri vuoti
     // e la barra ferma su "Caricamento volume MPR in corso…" per sempre, perché i chiamanti
     // invocano enterMpr con `void` e nessuno raccoglie il rigetto.
     // A sessione chiusa la creazione revocata rigetta con un errore ordinario (il loader del
     // volume prosegue su metadati svuotati): non è un MPR non riuscito, è uno studio chiuso.
-    if (sessioneChiusa()) return
-    setStatus(t('mpr.nonRiuscita', { messaggio: (err as Error).message }), 'warn')
+    if (sessioneChiusa() || superato()) return
+    // Un'immagine che non si legge rigetta con la richiesta di rete, che non ha messaggio.
+    const messaggio = (err as { message?: unknown } | undefined)?.message
+    setStatus(t('mpr.nonRiuscita', { messaggio: typeof messaggio === 'string' ? senzaIndirizzi(messaggio) : t('mpr.immagineIllegibile') }), 'warn')
     if (stillWanted()) exitMpr()
     return
   }
@@ -410,12 +538,23 @@ async function entraInMpr(seriesUID: string): Promise<void> {
   // l'assiale nascosto.
   setActiveViewport(state.mprFocusedViewportId ?? 'mpr-axial')
   emit('layout-changed', 'mpr')
-  // Gli avvisi vanno **tutti nel messaggio finale**, composti: un avviso
-  // scritto prima del caricamento veniva coperto da "Caricamento volume MPR in corso…" e poi
-  // dal messaggio di riuscita, e due avvisi in sequenza lasciavano visibile solo l'ultimo.
-  // Il verdetto si rilegge dall'indice: se la geometria era stimata, `series` è il riferimento
-  // di prima della passata e la qualità vera sta sull'oggetto aggiornato.
-  const messaggio = messaggioMprAttiva(series, seriesUID)
+}
+
+/**
+ * Il volume è sulla scheda e i tre piani lo mostrano, o non c'è altro da aspettare. Gli avvisi vanno **tutti qui**,
+ * composti: scritti prima li coprirebbe «Caricamento volume MPR in corso…». Il verdetto si rilegge dall'indice: se la
+ * geometria era stimata, `series` è il riferimento di prima della passata.
+ */
+function finito(series: SeriesInfo, seriesUID: string, mancanti: number): void {
+  void window.api.misuraGrafica(mancanti === 0 ? 'completato' : 'incompleto')
+  const invio = statoInvio(volumeIdFor(seriesUID))
+  diagMpr('MPR-VOLUME', { completo: mancanti === 0, mancanti, blocchi: invio?.blocchi, attesaMassimaMs: invio?.attesaMassimaMs })
+  // La memoria piena dice già la causa; un altro messaggio può averla coperta, e la ricostruzione resta incompleta.
+  if (memoriaPienaDetta) {
+    if (mancanti > 0) setStatus(t('mpr.memoriaPiena'), 'warn')
+    return
+  }
+  const messaggio = messaggioMprAttiva(series, seriesUID, mancanti)
   setStatus(messaggio.testo, messaggio.warn ? 'warn' : 'info')
 }
 

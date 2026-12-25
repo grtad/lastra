@@ -20,6 +20,7 @@ import { state } from '../viewer/state'
 import { withSyncsPaused } from '../viewer/sync'
 import { idAggiornatoriOverlay } from '../ui/overlays'
 import {
+  attendiBarra,
   sleep,
   esito,
   shot,
@@ -647,7 +648,9 @@ export async function scenarioMprIngresso(): Promise<void> {
     // Il volume ha finito di caricare a piano singolo: il sagittale è stato adattato alla
     // cella grande e al ritorno ai tre piani conserva quello zoom (le camere non si
     // toccano). È il comportamento voluto per l'utente, che ha "Reimposta"; qui si reimposta
-    // perché i passi a valle e lo screenshot 04-mpr partano dallo stato di sempre.
+    // perché i passi a valle e lo screenshot 04-mpr partano dallo stato di sempre. A volume arrivato, o «MPR attiva»
+    // coprirebbe in barra il messaggio di «Reimposta».
+    await attendiBarra((b) => b.startsWith('MPR attiva'), 20_000)
     resetMpr()
     await sleep(300)
     const geoDopo = volumetric.geometry

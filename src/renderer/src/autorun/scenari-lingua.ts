@@ -10,6 +10,7 @@ import { setStatus, state } from '../viewer/state'
 import { toggleSync } from '../viewer/sync'
 import { getEngine } from '../viewer/engine'
 import { CHIAVE_AVVERTENZA } from '../ui/esporta-avvertenza'
+import { avviaAggiornamenti, CHIAVE_AGGIORNAMENTI, dimenticaSessione } from '../ui/aggiornamenti'
 import { CHIAVE_PRIMO_AVVIO, mostraPrimoAvvio } from '../ui/informazioni'
 import { REGIONE, linguaCorrente } from '../../../shared/testi'
 import { en } from '../../../shared/testi/en'
@@ -223,6 +224,27 @@ export async function scenarioLingua(ctx: Contesto): Promise<void> {
       await sleep(100)
       clic('#primo-avvio .btn-primario')
       return aperto
+    }],
+    ['versioni', async () => {
+      const chiave = localStorage.getItem(CHIAVE_AGGIORNAMENTI)
+      localStorage.removeItem(CHIAVE_AGGIORNAMENTI)
+      await closeAll()
+      await window.api.autorunManopola('rispostaVersione', JSON.stringify({ schema: 1, versione: '99.0.0', novita: { it: 'Riga di prova', en: 'A test line' } }))
+      void avviaAggiornamenti(Promise.resolve())
+      const domanda = await attendi(() => document.getElementById('domanda-versione') !== null)
+      await sleep(100)
+      clic('#domanda-versione .azioni button')
+      const avviso = await attendi(() => !!document.getElementById('avviso-versione')?.textContent?.includes('A test line'))
+      await shot('35-lingua-en-avviso-versione')
+      clic('#btn-info')
+      await sleep(200)
+      raccogliNodo(document.body)
+      clic('#btn-info')
+      dimenticaSessione()
+      await window.api.autorunManopola('rispostaVersione', null)
+      if (chiave === null) localStorage.removeItem(CHIAVE_AGGIORNAMENTI)
+      else localStorage.setItem(CHIAVE_AGGIORNAMENTI, chiave)
+      return domanda && avviso
     }],
     ['chiusura', async () => {
       await closeAll()

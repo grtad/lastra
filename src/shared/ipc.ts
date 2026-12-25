@@ -301,6 +301,8 @@ export const IPC = {
   openDocument: 'referto:apri',
   documentEvent: 'referto:esito',
   diagMark: 'diag:mark',
+  /** Comincia e chiude la misura della memoria del processo grafico durante un ingresso in MPR (1.4.1). */
+  misuraGrafica: 'diag:misura-grafica',
   windowFullscreen: 'window:fullscreen',
   // «Informazioni» e segnalazioni. Nessuno porta un indirizzo o un percorso dal renderer.
   testiLegali: 'info:testi-legali',
@@ -308,6 +310,10 @@ export const IPC = {
   segnala: 'info:segnala',
   copiaSegnalazione: 'info:copia',
   apriRegistro: 'info:apri-registro',
+  // Versioni nuove (1.4.1): nessun canale porta un indirizzo o un testo dal renderer.
+  controllaVersione: 'versione:controlla',
+  apriGuidaAggiornamento: 'versione:guida',
+  scelteConservabili: 'versione:scelte-conservabili',
   autorunStart: 'autorun:start',
   autorunShot: 'autorun:shot',
   autorunPngSize: 'autorun:png-size',
@@ -317,6 +323,8 @@ export const IPC = {
   autorunAlteraVolume: 'autorun:altera-volume',
   autorunCancello: 'autorun:cancello',
   autorunManopola: 'autorun:manopola',
+  /** Termina il processo grafico, come farebbe un guasto della scheda. */
+  autorunCaduta: 'autorun:caduta',
   autorunRegistro: 'autorun:registro',
   // Il disco dell'autorun per l'esportazione (destinazioni, ispezione, copie), solo sotto DVIEW_AUTORUN.
   autorunEsporta: 'autorun:esporta',
@@ -325,6 +333,9 @@ export const IPC = {
   autorunRicarica: 'autorun:ricarica',
   autorunDone: 'autorun:done'
 } as const
+
+/** Com'è finito il controllo di versione. `novita` è una riga nella lingua dell'app, dal sito. */
+export type EsitoVersione = { esito: 'nuova'; versione: string; novita?: string } | { esito: 'ultima' } | { esito: 'non-riuscito' }
 
 /**
  * Chiusura di un solo studio. `studio` è la chiave di studio (`shared/chiave-studio.ts`),

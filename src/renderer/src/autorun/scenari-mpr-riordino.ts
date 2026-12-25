@@ -8,7 +8,7 @@ import { enterMpr, volumeIdFor } from '../viewer/mpr'
 import { state } from '../viewer/state'
 import type { SeriesInfo } from '../types'
 import type { Contesto } from './contesto'
-import { esito, shot, sleep } from './util'
+import { attendiBarra, esito, shot, sleep } from './util'
 
 /**
  * Quante immagini della serie ha ricevuto il suo volume. Una rifiutata dalla memoria piena non arriva
@@ -71,7 +71,7 @@ export async function scenarioMprRiordino(ctx: Contesto): Promise<void> {
     const barra = (): string => document.getElementById('status-msg')?.textContent ?? ''
     await enterMpr(tratto.seriesInstanceUID)
     const entrato = state.mprSeriesUID === tratto.seriesInstanceUID
-    const inBarra = barra().includes('16 immagini su 20')
+    const inBarra = (await attendiBarra((b) => b.includes('16 immagini su 20'))).includes('16 immagini su 20')
     await sleep(1500)
     // Le staccate hanno numero oltre 16 e nella pila vengono prima: si contano le immagini giuste, e un
     // volume spostato o con un'immagine in più non passa.

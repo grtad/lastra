@@ -766,6 +766,14 @@ caso('registro: un cognome con l\'apostrofo non esce dal segnaposto', true, () =
   assert.equal(redigi("copia da '/a/b c' a '/d/e'"), "copia da '[percorso]' a '[percorso]'")
 })
 
+caso("registro: l'indirizzo di un'immagine non porta fuori il percorso", false, () => {
+  for (const i of ["wadouri:dicomfs://local/Users/x/D'ANGELO%20MARIO/I1?frame=2", 'dicomfs://local/C%3A/Esami/ROSSI/I1']) {
+    const t = redigi(`avviso: MPR non riuscita: errore su ${i}`)
+    assert.ok(!/ANGELO|ROSSI|dicomfs/.test(t), t)
+    assert.ok(t.startsWith('avviso: MPR non riuscita: errore su [percorso]'), t)
+  }
+})
+
 caso('registro: di un percorso intero resta la sola unità, qualunque nome contenga', false, () => {
   for (const p of ['/Esami/ROSSI (MARIO)', "/Esami/D'ANGELO, MARIO — TC", '\\\\srv\\esami\\ROSSI (MARIO)']) assert.equal(radicePerRegistro(p), '[percorso]')
   assert.equal(radicePerRegistro('C:\\Esami\\ROSSI (MARIO)'), 'C:\\[percorso]')

@@ -7,9 +7,10 @@ import { noteStackPosition, showSeriesInViewport } from './display'
 import { attachOverlays, riallineaOverlay, smontaOverlay, smontaOverlayDi } from '../ui/overlays'
 import type { LayoutKind } from '../types'
 import { runUi } from '../ui/async'
+import { aggiornaFoto } from './foto-pile'
 import { destroySyncs, withSyncsPaused } from './sync'
-import { prepareMprExit, toggleMprFocus } from './mpr'
-import { fotogrammaInCoda } from './cs-compat'
+import { prepareMprExit, sciogliVolumiIncompleti, toggleMprFocus } from './mpr'
+import { fotogrammaInCoda, rifiutaVolumiInRitardo } from './cs-compat'
 import { diagMpr, zoomDeiPiani } from './diagnostica-mpr'
 import { creaCodaTransizioni, type InfoEsecuzione } from './coda-transizioni'
 import { TG_STACK } from './tools'
@@ -421,6 +422,7 @@ export function teardownViewports(): void {
   }
   // Una transizione in attesa non deve toccare le celle del layout che sta per nascere, e gli
   // aggiornamenti degli overlay in attesa e i loro riferimenti alle celle vanno via con loro.
+  aggiornaFoto()
   annullaTransizioniMpr()
   smontaOverlay()
   // Prima i synchronizer, poi i viewport: smontarli dopo cerca elementi che non ci sono più.
@@ -428,13 +430,16 @@ export function teardownViewports(): void {
   // Qualunque strada porti via dall'MPR — pulsante di layout, chiusura, exitMpr — passa di
   // qui: il volume in caricamento, il crosshair e il MIP vanno chiusi **prima** che i viewport
   // spariscano, non ricostruiti a posteriori da chi si ricorda di farlo.
-  if (state.layout === 'mpr') prepareMprExit()
+  const daMpr = state.layout === 'mpr'
+  if (daMpr) prepareMprExit()
   const engine = getEngine()
   for (const vp of engine.getViewports()) {
     ToolGroupManager.getToolGroupForViewport(vp.id, ENGINE_ID)?.removeViewports(ENGINE_ID, vp.id)
+    if (daMpr) rifiutaVolumiInRitardo(vp)
     engine.disableElement(vp.id)
     dimenticaIdMotore(vp.id)
   }
+  if (daMpr) sciogliVolumiIncompleti()
   for (const stacca of staccaPosizione.values()) stacca.abort()
   staccaPosizione.clear()
   container().innerHTML = ''
@@ -502,6 +507,11 @@ export function buildCells(
 
 /** Imposta un layout a stack (1x1, 1x2, 2x2) ripristinando le serie già assegnate. */
 export function setStackLayout(kind: Exclude<LayoutKind, 'mpr'>): void {
+  montaPile(kind, (vpId, seriesUID) => runUi(t('azione.ripristinoSerie'), () => showSeriesInViewport(vpId, seriesUID)))
+}
+
+/** Il montaggio di `setStackLayout`; `mostra` rimette la serie in ogni riquadro che ne aveva una. */
+export function montaPile(kind: Exclude<LayoutKind, 'mpr'>, mostra: (vpId: string, seriesUID: string) => void): void {
   teardownViewports()
   state.layout = kind
   state.previousLayout = kind
@@ -513,7 +523,7 @@ export function setStackLayout(kind: Exclude<LayoutKind, 'mpr'>): void {
 
   // Mantiene le assegnazioni dei viewport ancora presenti
   for (const [vpId, seriesUID] of [...state.assignments]) {
-    if (ids.includes(vpId)) runUi(t('azione.ripristinoSerie'), () => showSeriesInViewport(vpId, seriesUID))
+    if (ids.includes(vpId)) mostra(vpId, seriesUID)
     else state.assignments.delete(vpId)
   }
 

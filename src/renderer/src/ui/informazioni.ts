@@ -4,6 +4,7 @@
 import { icons } from './icons'
 import { elemento } from './elemento'
 import { runUi } from './async'
+import { sezioneAggiornamenti } from './aggiornamenti'
 import { t } from '../../../shared/testi'
 import type { TestiLegali } from '../../../shared/ipc'
 
@@ -133,6 +134,7 @@ function apriInformazioni(tasto: HTMLElement): void {
   testi.catch(() => undefined)
   apri('pannello-info', tasto, t('info.titolo'), [
     elemento('p', 'versione', `Lastra ${__APP_VERSION__}`),
+    sezioneAggiornamenti(),
     elemento('p', 'formula', t('stato.avvertenzaAvvio')),
     sezioneSegnalazioni(),
     elemento('p', undefined, t('info.licenza.riga')),
@@ -152,10 +154,15 @@ function primoAvvioAccettato(): boolean {
   }
 }
 
-/** L'avviso con la destinazione d'uso, finché non è accettato. Non copre barra e sidebar: si può aprire un disco. */
-export function mostraPrimoAvvio(): void {
-  if (primoAvvioAccettato() || document.getElementById('primo-avvio')) return
-  const box = elemento('div')
+/**
+ * L'avviso con la destinazione d'uso, finché non è accettato. Non copre barra e sidebar: si può aprire un disco. La
+ * promessa si conclude quando è accettato: la domanda sulle versioni nuove viene dopo.
+ */
+export function mostraPrimoAvvio(): Promise<void> {
+  if (primoAvvioAccettato() || document.getElementById('primo-avvio')) return Promise.resolve()
+  let accettato = (): void => undefined
+  const attesa = new Promise<void>((r) => (accettato = r))
+  const box = elemento('div', 'avviso-centrale')
   box.id = 'primo-avvio'
   box.setAttribute('role', 'dialog')
   box.setAttribute('aria-label', t('primoAvvio.titolo'))
@@ -166,6 +173,7 @@ export function mostraPrimoAvvio(): void {
       // profilo in sola lettura: l'avviso torna al prossimo avvio
     }
     box.remove()
+    accettato()
   })
   capito.classList.add('btn-primario')
   box.append(
@@ -177,6 +185,7 @@ export function mostraPrimoAvvio(): void {
   )
   document.body.appendChild(box)
   capito.focus()
+  return attesa
 }
 
 // ---- Avvio ---------------------------------------------------------------------------------------

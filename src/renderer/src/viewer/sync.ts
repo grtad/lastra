@@ -220,6 +220,18 @@ function registra(sync: Synchronizer): Synchronizer {
 }
 
 /** Ricostruisce i synchronizer sui viewport correnti (dopo cambi layout). */
+/** Mentre `recupero.ts` rimette le pile: la prima tornata non deve seguire le altre, ognuna ha la sua posizione. */
+let sospesi: string | null = null
+/** Solo finché dura `disposizione`: chi la cambia ha riquadri nuovi, che non aspettano le pile di prima. */
+export function sospendiSync(disposizione: string): void {
+  sospesi = disposizione
+}
+export function riprendiSync(): void {
+  if (sospesi === null) return
+  sospesi = null
+  rebuildSync()
+}
+
 export function rebuildSync(): void {
   // Se l'allineamento sopravvive alla ricostruzione (è cambiato un riquadro non ancorato, o se n'è
   // liberato uno), le echi attese restano. Le voci sono per posto e
@@ -227,6 +239,8 @@ export function rebuildSync(): void {
   // quindi un allineamento caduto è già `null`. Senza, l'eco di un riquadro ancorato arrivata dopo la
   // ricostruzione era presa per uno scorrimento vero e la sorgente andava avanti di un passo.
   destroySyncs(state.allineamento !== null && state.layout !== 'mpr')
+  if (sospesi === state.layout) return
+  sospesi = null
   if (state.layout === 'mpr') {
     // In MPR zoom e pan sono uniformi sui tre piani, sempre: è una proprietà della
     // ricostruzione, non un'opzione (il pulsante "Sincronizza" è disabilitato). Lo scorrimento

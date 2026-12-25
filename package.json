@@ -1,6 +1,6 @@
 {
   "name": "lastra",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Lastra — visualizzatore DICOM portatile da chiavetta USB: lettura rapida dei CD, MPR, misurazioni, angolo di Cobb",
   "main": "out/main/index.js",
   "author": "Graziano Taddei",
@@ -32,7 +32,10 @@
     "test:tastiera": "node scripts/test.mjs tastiera",
     "test:catalogo": "node scripts/test.mjs catalogo",
     "test:informazioni": "node scripts/test.mjs informazioni",
+    "test:versione": "node scripts/test.mjs versione",
     "test:lingua": "node scripts/test.mjs lingua",
+    "test:invio": "node scripts/test.mjs invio",
+    "test:registro-grafica": "node scripts/test.mjs registro-grafica",
     "test:eta": "node scripts/test.mjs eta",
     "test:dicomdir": "node scripts/test.mjs dicomdir",
     "test:dicomdir-scrittura": "node scripts/test.mjs dicomdir-scrittura",

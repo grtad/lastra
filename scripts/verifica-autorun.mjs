@@ -79,7 +79,21 @@ function estraiEsiti(righeLog) {
       righeEsiti.push(n)
     }
   })
-  return { esiti, righeEsiti }
+  return senzaContestiDelRosso(esiti, righeEsiti)
+}
+
+// Chromium avvisa quando i contesti grafici vivi sono troppi, con una riga che comincia come un tag. Nella prova che
+// smette apposta di rilasciarli l'avviso è l'effetto cercato, in numero variabile; in ogni altro punto è una perdita vera
+// e resta un problema.
+const TROPPI_CONTESTI = 'WARNING: Too many active WebGL contexts. Oldest context will be lost.'
+const ROSSO_CONTESTI = 'GPU-ROSSO-CADUTA-RIPETUTA:'
+function senzaContestiDelRosso(esiti, righeEsiti) {
+  const tieni = esiti.map((r, k) => {
+    if (r !== TROPPI_CONTESTI) return true
+    const passo = esiti.slice(k).find((x) => x !== TROPPI_CONTESTI)
+    return !passo?.startsWith(ROSSO_CONTESTI)
+  })
+  return { esiti: esiti.filter((_, k) => tieni[k]), righeEsiti: righeEsiti.filter((_, k) => tieni[k]) }
 }
 
 // Parser a più flag: tre argomenti posizionali, poi `--genera`, oppure `--sottosequenza <manifest>`

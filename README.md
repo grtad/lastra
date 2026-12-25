@@ -86,7 +86,9 @@ temporary folder instead, for the log too. The log is designed to contain no pat
 On Mac the same files go in `~/Library/Application Support/Lastra`, as for any Mac app, because
 writing inside the app would break its signature.
 
-Lastra has no online features and collects no data about how it is used.
+Lastra goes online only to check for a new version, and only if you allow it. It sends no images, patient
+data or usage information. As with any website, the server receives the computer's IP address.
+[How to update](https://lastra.cc/en/update-lastra/).
 
 **Exported files contain the patient's data and are not anonymised**: an encrypted USB stick is the
 safer choice.

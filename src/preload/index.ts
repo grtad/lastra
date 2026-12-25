@@ -16,7 +16,8 @@ import {
   type MemorieAllaChiusura,
   type RichiestaCloseStudy,
   type TestiLegali,
-  type DatiSegnalazione
+  type DatiSegnalazione,
+  type EsitoVersione
 } from '../shared/ipc'
 import type { RichiestaChiudi } from '../shared/protocollo-chiusura'
 import type { EsitoExportStart, EventoEsportazioneId, RichiestaExportStart } from '../shared/esportazione'
@@ -145,6 +146,8 @@ const api = {
   autorunCancello: (cmd: string, nome?: string): Promise<unknown> => ipcRenderer.invoke(IPC.autorunCancello, cmd, nome),
   /** Solo per i test: accende o spegne una manopola del main. */
   autorunManopola: (nome: string, valore: unknown): Promise<boolean> => ipcRenderer.invoke(IPC.autorunManopola, nome, valore),
+  /** Solo per i test: il main termina il processo grafico. Falso se non c'è. */
+  autorunCaduta: (): Promise<boolean> => ipcRenderer.invoke(IPC.autorunCaduta),
   autorunRegistro: (marca: string): Promise<string[] | null> => ipcRenderer.invoke(IPC.autorunRegistro, marca),
   /** Solo per i test: il disco dell'autorun per l'esportazione (`main/esporta-prova.ts`: `nuova`, `copia`, `elenco`, `python`…). */
   autorunEsporta: (cmd: string, ...args: unknown[]): Promise<unknown> => ipcRenderer.invoke(IPC.autorunEsporta, cmd, ...args),
@@ -168,13 +171,21 @@ const api = {
   copiaSegnalazione: (cosa: 'indirizzo' | 'dati'): Promise<boolean> => ipcRenderer.invoke(IPC.copiaSegnalazione, cosa),
   /** Apre la cartella del registro diagnostico. Falso se il registro non c'è o il sistema rifiuta. */
   apriRegistro: (): Promise<boolean> => ipcRenderer.invoke(IPC.apriRegistro),
+  /** Chiede a lastra.cc se c'è una versione nuova, una volta per avvio. Da chiamare solo dopo il sì dell'utente. */
+  controllaVersione: (): Promise<EsitoVersione> => ipcRenderer.invoke(IPC.controllaVersione),
+  /** Apre nel browser la guida all'aggiornamento. Falso se il sistema rifiuta. */
+  apriGuidaAggiornamento: (): Promise<boolean> => ipcRenderer.invoke(IPC.apriGuidaAggiornamento),
+  /** Falso su una chiavetta in sola lettura: ciò che si sceglie non resta. */
+  scelteConservabili: (): Promise<boolean> => ipcRenderer.invoke(IPC.scelteConservabili),
   /** Solo per i test: i testi del dialogo di «Apri CD» con studi aperti, nella lingua del main. */
   autorunTesti: (): Promise<string[]> => ipcRenderer.invoke(IPC.autorunTesti),
   /** Solo per i test (`-RICARICA`): il main ricarica la finestra. */
   autorunRicarica: (): Promise<void> => ipcRenderer.invoke(IPC.autorunRicarica),
 
   /** Annota sulla linea del tempo del registro un'azione dell'utente o una fase del renderer. */
-  diagMark: (text: string): Promise<void> => ipcRenderer.invoke(IPC.diagMark, text)
+  diagMark: (text: string): Promise<void> => ipcRenderer.invoke(IPC.diagMark, text),
+  /** La memoria del processo grafico durante un ingresso in MPR: `null` comincia la misura, un esito la chiude. */
+  misuraGrafica: (esito: string | null): Promise<void> => ipcRenderer.invoke(IPC.misuraGrafica, esito)
 }
 
 contextBridge.exposeInMainWorld('api', api)

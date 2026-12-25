@@ -55,7 +55,7 @@ html {
 
 /* ============ Avviso al primo avvio (1.4.0) ============
    Sopra i riquadri e non sopra barra e sidebar: finché è lì si può già aprire un disco. */
-#primo-avvio {
+.avviso-centrale {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -74,12 +74,48 @@ html {
   line-height: 1.5;
 }
 
-#primo-avvio strong {
+/* Il riquadro prende il fuoco solo perché lo legga uno screen reader: nessun tasto è suggerito */
+.avviso-centrale:focus {
+  outline: none;
+}
+
+.avviso-centrale strong {
   font-size: 18px;
 }
 
-#primo-avvio .formula {
+.avviso-centrale .formula {
   font-weight: 600;
+}
+
+.avviso-centrale .nota {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.avviso-centrale .azioni,
+#avviso-versione .azioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* L'avviso di versione nuova, solo a schermo vuoto: piccolo, in basso a destra, sopra la barra di stato */
+#avviso-versione {
+  position: fixed;
+  right: 20px;
+  bottom: 62px;
+  z-index: 14;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .btn.btn-primario {

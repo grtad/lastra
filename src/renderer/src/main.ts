@@ -12,9 +12,13 @@ import { rebuildSync } from './viewer/sync'
 import { initSeriesCacheWatch } from './viewer/series-loader'
 import { initAppartenenza } from './viewer/annotations'
 import { initDisplay } from './viewer/display'
+import { initMpr } from './viewer/mpr'
+import { initRecupero } from './viewer/recupero'
+import { osservaScheda } from './viewer/scheda'
 import { clearStatus, on, setStatus, state } from './viewer/state'
 import { initToolbar } from './ui/toolbar'
 import { initTheme } from './ui/theme'
+import { avviaAggiornamenti, initAggiornamenti } from './ui/aggiornamenti'
 import { initInformazioni, mostraPrimoAvvio } from './ui/informazioni'
 import { initDropZone, initSidebar } from './ui/sidebar'
 import { initStatusbar } from './ui/statusbar'
@@ -33,6 +37,7 @@ document.documentElement.lang = linguaCorrente()
 // Il tema si applica prima di tutto il resto, perché la finestra non compaia nel tema sbagliato.
 initTheme()
 initInformazioni()
+initAggiornamenti()
 
 /** Tempo che l'autorun concede alla lettura dell'avvio prima di dichiararla non riuscita. */
 const AUTORUN_ATTESA_AVVIO_MS = 60_000
@@ -107,10 +112,13 @@ async function boot(): Promise<void> {
   initSidebar()
 
   await initCornerstone()
+  osservaScheda()
   initSeriesCacheWatch()
   initAppartenenza()
   initDisplay()
   createEngine()
+  initMpr()
+  initRecupero()
   setupTools()
   initToolbar()
   initStatoVuoto()
@@ -156,8 +164,8 @@ async function boot(): Promise<void> {
   initTastiera()
 
   setStatus(t('stato.avvertenzaAvvio'))
-  // In autorun no: coprirebbe i riquadri degli screenshot. Lo prova il passo `PRIMO-AVVIO`, che lo chiama da sé.
-  if (!window.api.inAutorun()) mostraPrimoAvvio()
+  // In autorun no: coprirebbero i riquadri degli screenshot. Li provano i passi `PRIMO-AVVIO` e `VERSIONE-*`, che li chiamano da sé.
+  if (!window.api.inAutorun()) void avviaAggiornamenti(mostraPrimoAvvio())
   segnalaPronto()
 }
 

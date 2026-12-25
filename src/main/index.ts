@@ -47,10 +47,12 @@ import { radicePerRegistro } from '../shared/percorso-registro'
 import { redigiPercorsi } from './registro-redazione'
 import { apriReferto, bytesVisualizzatoreVuoto, chiudiReferto, chiudiRefertoDiRadice } from './referto'
 import { cartellaRegistro, diagLine, flushDiagnostics, initDiagnostics, mb, righeDopoMarca, stopDiagnostics } from './diagnostics'
-import { IPC, MAX_PERCORSI_CHIUSURA, MAX_VOCI_ESPORTAZIONE, type CaptureRect, type DatiSegnalazione, type DocumentOpenResult, type MediaAction } from '../shared/ipc'
+import { IPC, MAX_PERCORSI_CHIUSURA, MAX_VOCI_ESPORTAZIONE, type CaptureRect, type DatiSegnalazione, type DocumentOpenResult, type EsitoVersione, type MediaAction } from '../shared/ipc'
+import { chiudiMisuraGrafica, iniziaMisuraGrafica, osservaProcessi } from './registro-grafica'
 import { INDIRIZZO_SEGNALAZIONI, leggiTestiLegali, mailtoSegnalazione, righeTecniche } from './informazioni'
-import { impostaLingua, t } from '../shared/testi'
+import { impostaLingua, linguaCorrente, t } from '../shared/testi'
 import { argomentiLingua, linguaDiProva, scegliLingua } from '../shared/lingua'
+import { cercaVersioneNuova, INDIRIZZI_GUIDA } from './versione-nuova'
 import { registraScreenshotAutorun, variabileDiProva } from './variabili-prova'
 
 // Percorsi consentiti al protocollo dicomfs: solo le cartelle aperte esplicitamente dall'utente.
@@ -189,6 +191,8 @@ function isAllowed(filePath: string): boolean {
  * il ripiego non è scattato, cioè nel caso normale in cui si scrive accanto all'eseguibile.
  */
 let userDataFallbackDir: string | null = null
+/** La cartella `data/` non si può scrivere: ciò che si sceglie non resta, qualunque sia il ripiego. */
+let datiNonScrivibili = false
 
 // App portatile: i dati utente vivono accanto all'eseguibile (chiavetta USB), mai sul PC ospite.
 // Non su macOS: l'eseguibile sta dentro Lastra.app, e scriverci invalida la firma del pacchetto
@@ -200,6 +204,7 @@ if (app.isPackaged && process.platform !== 'darwin') {
     fs.accessSync(dataDir, fs.constants.W_OK)
     app.setPath('userData', dataDir)
   } catch {
+    datiNonScrivibili = true
     // Chiavetta in sola lettura. Il commento precedente diceva che restando sul default di
     // Electron si finiva "su un profilo temporaneo del sistema": è falso, il default è
     // `%APPDATA%\Lastra` sul PC ospite, cioè una cartella che resta lì dopo l'uscita con
@@ -285,9 +290,23 @@ async function chiediAzioneDisco(etichetta: string): Promise<MediaAction | 'annu
 
 // Solo per i test: `gc()` esposto al renderer, per misurare l'heap dopo «Chiudi».
 if (process.env.DVIEW_AUTORUN) app.commandLine.appendSwitch('js-flags', '--expose-gc')
+// Alla seconda caduta ravvicinata del processo grafico Chromium nega WebGL alla pagina fino al riavvio (visto in prova il
+// 25 dic 2026), e il recupero non avrebbe più un contesto da cui ripartire. Quante volte riprovare lo decide Lastra
+// (`viewer/recupero.ts`: alla terza caduta si ferma). Si può chiamare solo prima di `ready`.
+app.disableDomainBlockingFor3DAPIs?.()
+
+// Solo per i test: dopo tre cadute del processo grafico Chromium passerebbe al disegno software, e i passi `GPU-CADUTA`
+// ne provocano di più. Fuori dall'autorun resta com'è.
+if (process.env.DVIEW_AUTORUN) app.commandLine.appendSwitch('disable-gpu-process-crash-limit')
+
+// Cloudflare, che serve lastra.cc, chiede ai browser di segnalare a un suo indirizzo le richieste andate male, e Chromium
+// lo farebbe da sé anche per il controllo di versione (visto nel registro di rete del pacchetto, 26 dic 2026). Lastra parla
+// solo con lastra.cc: la funzione si spegne. Vale solo prima di `ready`.
+app.commandLine?.appendSwitch('disable-features', 'NetworkErrorLogging')
 
 app.whenReady().then(() => {
   initDiagnostics()
+  osservaProcessi()
 
   // La lingua e il formato delle date si scelgono qui, una volta. `getLocale()` e
   // `getSystemLocale()` rispondono solo da `ready` in poi; nessun testo del main si legge prima.
@@ -749,6 +768,11 @@ app.whenReady().then(() => {
     // errore di un trascinamento): nel registro restano solo le radici di volume.
     diagLine(`UTENTE: ${redigiPercorsi(String(text))}`)
   })
+  ipcMain.handle(IPC.misuraGrafica, (_e, esito: unknown) => {
+    if (esito === null) iniziaMisuraGrafica()
+    // Una parola sola: nel registro non entra testo libero dal renderer.
+    else chiudiMisuraGrafica(/^[a-z-]{1,24}$/.test(String(esito)) ? String(esito) : '-')
+  })
 
   /**
    * La domanda di "Apri CD" con studi già aperti, posta dopo la ricerca: se
@@ -876,6 +900,35 @@ app.whenReady().then(() => {
     return (await shell.openPath(cartella)) === ''
   })
 
+  // Versioni nuove (1.4.1). La richiesta parte solo da qui, una per avvio, e il renderer la chiede solo dopo il sì. In
+  // autorun non si esce mai in rete: risponde il passo, e le righe del registro dicono quante volte si è chiesto.
+  const provaVersione = { risposta: null as string | null, solaLettura: false }
+  let controlloVersione: Promise<EsitoVersione> | null = null
+  const rispostaDiProva = async (): Promise<Response> => {
+    if (provaVersione.risposta === null) throw new Error('rete')
+    return new Response(provaVersione.risposta)
+  }
+  ipcMain.handle(IPC.controllaVersione, (): Promise<EsitoVersione> => {
+    controlloVersione ??= cercaVersioneNuova(app.getVersion(), linguaCorrente(), {
+      fetch: process.env.DVIEW_AUTORUN ? rispostaDiProva : (indirizzo, opzioni) => net.fetch(indirizzo, opzioni)
+    }).then(({ esito, riga }) => {
+      diagLine(riga)
+      return esito
+    })
+    return controlloVersione
+  })
+  ipcMain.handle(IPC.apriGuidaAggiornamento, async (): Promise<boolean> => {
+    if (process.env.DVIEW_AUTORUN) {
+      diagLine('VERSIONE: guida non aperta (autorun)')
+      return true
+    }
+    return shell.openExternal(INDIRIZZI_GUIDA[linguaCorrente()]).then(
+      () => true,
+      () => false
+    )
+  })
+  ipcMain.handle(IPC.scelteConservabili, () => !datiNonScrivibili && !provaVersione.solaLettura)
+
   // Solo per i test: i canali `autorun:*` esistono solo sotto `DVIEW_AUTORUN`, e si registrano qui, nello
   // stesso tratto sincrono di prima (prima che la finestra carichi la pagina). Fuori dall'autorun il
   // renderer usa solo `autorunDone`, che senza ascoltatore non fa niente, e `autorunSolo`, che non passa
@@ -920,6 +973,16 @@ app.whenReady().then(() => {
         else process.env.DVIEW_MEDIA_ROOTS = radiciDiscoIniziali
         return true
       }
+      // Che cosa risponde lastra.cc nella prova (`null`: niente rete); il controllo si può rifare, come a un altro avvio.
+      if (nome === 'rispostaVersione') {
+        provaVersione.risposta = typeof valore === 'string' ? valore : null
+        controlloVersione = null
+        return true
+      }
+      if (nome === 'versioneSolaLettura') {
+        provaVersione.solaLettura = valore === true
+        return true
+      }
       if (nome === 'sogliaStream') {
         provaServizio.soglia = typeof valore === 'number' && valore > 0 ? valore : 0
         return true
@@ -959,6 +1022,14 @@ app.whenReady().then(() => {
         return true
       }
       return false
+    })
+
+    // Solo per i test: il processo grafico cade come su una scheda che si blocca.
+    ipcMain.handle(IPC.autorunCaduta, () => {
+      const pid = app.getAppMetrics().find((p) => p.type === 'GPU')?.pid
+      if (!pid) return false
+      process.kill(pid, 'SIGKILL')
+      return true
     })
 
     // Solo per i test: dopo un close-all l'autorun deve poter riaprire le cartelle di prova.
@@ -1054,7 +1125,7 @@ app.whenReady().then(() => {
   const autorizzaRadiciAutorun = (dirs: string[]): void => {
     for (const d of dirs) allowedRoots.add(d)
   }
-  // Lastra non ha funzioni in rete. Il correttore ortografico di Chromium, acceso per difetto, su
+  // In rete Lastra va solo per il controllo di versione, dopo il sì (`versione-nuova.ts`). Il correttore ortografico di Chromium, acceso per difetto, su
   // Windows scarica i dizionari: si spegne per tutta la sessione, prima che nasca una finestra.
   session.defaultSession.setSpellCheckerEnabled(false)
   /** La finestra principale, con i segnali che fermano un'esportazione: la pagina persa non aspetta `IPC.generazione`. */
@@ -1062,12 +1133,20 @@ app.whenReady().then(() => {
     createWindow(autorizzaRadiciAutorun, argomentiLingua(scelta))
     const win = getWindow()
     if (!win) return
-    win.webContents.on('render-process-gone', () => esportazione.allaPaginaPersa())
+    win.webContents.on('render-process-gone', () => {
+      chiudiMisuraGrafica('pagina-persa')
+      esportazione.allaPaginaPersa()
+    })
     // Una navigazione del frame principale (ricaricamento, pagina sostituita); non un cambio di #frammento.
     win.webContents.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) esportazione.allaPaginaPersa()
+      if (!details.isMainFrame || details.isSameDocument) return
+      chiudiMisuraGrafica('pagina-persa')
+      esportazione.allaPaginaPersa()
     })
-    win.on('closed', () => esportazione.allaPaginaPersa())
+    win.on('closed', () => {
+      chiudiMisuraGrafica('pagina-persa')
+      esportazione.allaPaginaPersa()
+    })
   }
   apriFinestra()
 

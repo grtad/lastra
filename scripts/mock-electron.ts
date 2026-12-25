@@ -19,6 +19,9 @@ export const inviati: Array<{ finestra: number; canale: string; args: unknown[] 
 /** Un ascoltatore sincrono di ciò che il main spedisce (nello stesso istante dell'invio, prima che il gestore ritorni). */
 export const hook: { suInvio?: (v: { finestra: number; canale: string; args: unknown[] }) => void } = {}
 
+/** I processi che `app.getAppMetrics()` dichiara, in KB come Electron: il test li cambia. */
+export const processi: Array<{ type: string; memory: { workingSetSize: number; peakWorkingSetSize: number; privateBytes?: number } }> = []
+
 /** Lo stato osservabile dell'app finta. */
 export const statoApp = { quit: 0, usciti: 0, whenReadyChiamata: false }
 
@@ -101,6 +104,7 @@ export const app = Object.assign(emettitoreApp, {
   getSystemLocale: (): string => 'de-DE',
   isPackaged: false,
   setPath: (): void => {},
+  getAppMetrics: (): typeof processi => processi,
   whenReady: (): Promise<void> => {
     statoApp.whenReadyChiamata = true
     return Promise.resolve()

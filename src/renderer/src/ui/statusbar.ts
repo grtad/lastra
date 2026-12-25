@@ -14,6 +14,9 @@ import { avanzamento } from '../viewer/esporta-calcolo'
 
 let clearTimer: ReturnType<typeof setTimeout> | null = null
 
+/** Manopola del collaudo: spento, un messaggio qualunque torna a coprire la lettura di una serie. */
+export const provaBarra = { senzaPrecedenza: false }
+
 /** Passo dello zoom rapido: ogni clic moltiplica o divide lo zoom del riquadro attivo. */
 const ZOOM_STEP = 1.25
 
@@ -235,15 +238,22 @@ export function initStatusbar(): void {
     renderSlot()
   }
 
+  /** Il messaggio in barra è dell'ingresso in MPR in corso (`setStatus`, `davanti`). */
+  let davanti = false
+
   /**
    * Chi occupa lo slot, in ordine di priorità: il messaggio di stato, poi l'avanzamento
-   * (scansione o lettura serie), altrimenti il suggerimento dello strumento. Lo decide il CSS da
-   * `data-mode`; le barre di avanzamento non si toccano (l'autorun legge il loro `hidden`).
+   * (scansione o lettura serie), altrimenti il suggerimento dello strumento. Mentre una serie si
+   * legge, però, la sua barra passa davanti ai messaggi informativi: «N immagini indicizzate» la
+   * copriva per 8 s e la serie sembrava pronta (1.4.1, prova su Windows). Restano davanti gli avvisi
+   * e i messaggi dell'MPR. Lo decide il CSS da `data-mode`; le barre di avanzamento non si toccano
+   * (l'autorun legge il loro `hidden`).
    */
   function renderSlot(): void {
     const haMessaggio = (msg.textContent ?? '') !== ''
     const haAvanzamento = !bar.hidden || !seriesBar.hidden || !exportBar.hidden
-    slot.dataset.mode = haMessaggio ? 'msg' : haAvanzamento ? 'progress' : 'hint'
+    const cede = !seriesBar.hidden && !davanti && !msg.classList.contains('warn') && state.layout !== 'mpr' && !provaBarra.senzaPrecedenza
+    slot.dataset.mode = haMessaggio && !cede ? 'msg' : haAvanzamento ? 'progress' : 'hint'
   }
 
   /** Suggerimento: il `title` del tasto dello strumento attivo, letto dal DOM a ogni richiesta
@@ -267,6 +277,7 @@ export function initStatusbar(): void {
     // pendente che scatti poi su uno slot già cambiato.
     if (clearTimer) clearTimeout(clearTimer)
     clearTimer = null
+    davanti = false
     msg.textContent = ''
     msg.classList.remove('warn')
     line.classList.remove('warn', 'info')
@@ -279,7 +290,8 @@ export function initStatusbar(): void {
     // con un messaggio di stato, senza altri eventi: senza questa rilettura il chip restava su
     // "nessuna cartella" con lo studio aperto.
     renderLoadedDirs()
-    const { message, kind } = payload as { message: string; kind: 'info' | 'warn' }
+    const { message, kind, davanti: resta } = payload as { message: string; kind: 'info' | 'warn'; davanti?: boolean }
+    davanti = resta === true
     msg.textContent = message
     msg.classList.toggle('warn', kind === 'warn')
     line.classList.toggle('warn', kind === 'warn')

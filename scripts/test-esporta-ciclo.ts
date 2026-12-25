@@ -1505,10 +1505,10 @@ function riparti(testo: string): { conRegistrazioni: number; fuori: string[] } {
 }
 
 caso(
-  'canali autorun: con DVIEW_AUTORUN i 14 canali sono tutti registrati nell\'index.ts vero (13 handle e autorun:done)',
+  'canali autorun: con DVIEW_AUTORUN i 15 canali sono tutti registrati nell\'index.ts vero (14 handle e autorun:done)',
   [],
   async () => {
-    assert.equal(CANALI_AUTORUN.length, 14)
+    assert.equal(CANALI_AUTORUN.length, 15)
     for (const canale of CANALI_AUTORUN) {
       const registrato = canale === IPC.autorunDone ? gestoriIpc.on.has(canale) : gestoriIpc.handle.has(canale)
       assert.ok(registrato, `canale non registrato: ${canale}`)

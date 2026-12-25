@@ -219,14 +219,15 @@ export function togliAvvisoFisso(grado: 1 | 2): boolean {
 
 export const avvisoFissoAttuale = (): string | null => avvisoFisso?.message ?? null
 
-export function setStatus(message: string, kind: 'info' | 'warn' = 'info'): void {
+/** `davanti`: il messaggio resta in barra anche mentre una serie si sta leggendo (l'ingresso in MPR in corso). */
+export function setStatus(message: string, kind: 'info' | 'warn' = 'info', davanti = false): void {
   if (avvisoFisso) {
     // Il messaggio non arriva in barra, ma un avviso finisce comunque nel registro.
     // fuori catalogo: riga del registro diagnostico
     if (kind === 'warn' && typeof window !== 'undefined') void window.api?.diagMark(`avviso coperto dall'avviso fisso: ${message}`)
     return
   }
-  emit('status', { message, kind })
+  emit('status', { message, kind, davanti })
   // Ogni avviso finisce anche nel registro: su un PC di prova "…non sono state lette (disco
   // rovinato?)" e "Ricostruzione MPR non riuscita" sono comparsi sullo schermo e da nessun'altra
   // parte, e la diagnosi è partita senza di loro.

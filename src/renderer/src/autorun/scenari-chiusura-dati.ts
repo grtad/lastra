@@ -37,7 +37,7 @@ import { t } from '../../../shared/testi'
 import type { SeriesInfo } from '../types'
 import type { Contesto } from './contesto'
 import { creaBanco, type Esito } from './banco'
-import { biggestSeries, dragFrom, esito, sleep, waitVolumeLoaded } from './util'
+import { attendiBarra, biggestSeries, dragFrom, esito, sleep, waitVolumeLoaded } from './util'
 
 const STUDIO_CHIUSO = 'Studio chiuso, memoria liberata'
 const NAT = 'naturalized'
@@ -577,7 +577,7 @@ async function controlloVolumeB(dir2: string): Promise<Esito> {
   const esitoSecondo = await esitoEntro(secondo, 8000)
   await sleep(800)
   const layoutDopo = state.layout
-  const barraDopo = barra()
+  const barraDopo = await attendiBarra((b) => b.startsWith('MPR attiva'), 5000)
   const volumi = [...interniCache()._volumeCache.values()] as Array<{ volume?: { imageIds?: string[] } }>
   const chiavi = volumi.map((v) => chiaveDi(v.volume?.imageIds?.[0] ?? ''))
   let attori = ''

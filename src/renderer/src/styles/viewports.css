@@ -272,8 +272,14 @@
   box-shadow: inset 0 0 0 1px var(--ov-edge);
 }
 
-/* L'avviso del primo avvio sta sopra i riquadri e non è di #viewports: fuori dal PNG (1.4.0) */
-body:has(#viewports.capturing) #primo-avvio {
+/* Scheda video caduta (1.4.1): i riquadri tengono i pixel di prima, ma overlay e assegnazioni vanno avanti. Finché non si
+   ridisegna non si mostra niente, o si leggerebbe il nome di un paziente sull'immagine di un altro. */
+#viewports.scheda-persa .cell.has-image {
+  visibility: hidden;
+}
+
+/* Gli avvisi d'avvio stanno sopra i riquadri e non sono di #viewports: fuori dal PNG (1.4.0) */
+body:has(#viewports.capturing) :is(.avviso-centrale, #avviso-versione) {
   visibility: hidden;
 }
 

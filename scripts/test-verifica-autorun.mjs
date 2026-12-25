@@ -131,6 +131,15 @@ caso('u4 argomenti posizionali mancanti', [conforme, shots], 2, 'uso:')
 const senzaRossi = scrivi('senza-rossi.txt', logConforme({ nuove: [C_VERDE] }))
 caso('10a sottosequenza di oggi, conforme', [senzaRossi, shots, attesi, '--sottosequenza', manSemplice], 0)
 caso('10b sottosequenza di oggi: un rosso resta un rosso', [conforme, shots, attesi, '--sottosequenza', manSemplice], 1, 'riga di errore')
+{
+  // Troppi contesti grafici: ammessi solo subito prima dell'esito della prova che li provoca.
+  const TROPPI = 'WARNING: Too many active WebGL contexts. Oldest context will be lost.'
+  const ROSSO = 'GPU-ROSSO-CADUTA-RIPETUTA: con senzaRilascio «i contesti vivi» fallisce (OK)'
+  const man = scrivi('man-contesti.txt', 'prefisso GPU-\nGPU-ROSSO-CADUTA-RIPETUTA\n')
+  const con = (nome, nuove) => [scrivi(nome, logConforme({ nuove })), shots, attesi, '--sottosequenza', man]
+  caso('10f contesti nella prova che li perde apposta', con('contesti.txt', ['rumore minuscolo', TROPPI, TROPPI, ROSSO]), 0)
+  caso('10g contesti fuori da quella prova', con('contesti-fuori.txt', [ROSSO, TROPPI]), 1, 'Too many active WebGL contexts')
+}
 caso('10c confronto completo, conforme', [scrivi('completo.txt', logConforme({ nuove: [] })), shots, attesi], 0)
 caso('10d confronto completo, riga in più', [senzaRossi, shots, attesi], 1, 'riga 4')
 {

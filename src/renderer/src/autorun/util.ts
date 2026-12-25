@@ -2,6 +2,7 @@
 // (sleep, esito, screenshot, eventi mouse sintetici, annotazioni costruite a mano, letture di
 // camera, crosshair, MIP e sidebar). Nessuno stato proprio, nessun effetto all'importazione.
 // Dipendenze ammesse: Cornerstone, viewer/* in sola lettura (engine, layout, tools, state).
+import { tentativoInCorso } from '../viewer/tentativo-mpr'
 import { cache, eventTarget, Enums as csEnums, type Types } from '@cornerstonejs/core'
 import {
   annotation,
@@ -61,12 +62,33 @@ export function addMeasurement(
 }
 
 /**
+ * Aspetta che la barra di stato soddisfi `prova`, fino a `ms`: il messaggio di fine MPR arriva dopo il ritorno di
+ * `enterMpr` (1.4.1). Restituisce il testo che c'è alla fine, giusto o no: il giudizio resta al passo.
+ */
+export async function attendiBarra(prova: (testo: string) => boolean, ms = 10000): Promise<string> {
+  const testo = (): string => document.getElementById('status-msg')?.textContent ?? ''
+  const fine = performance.now() + ms
+  while (!prova(testo()) && performance.now() < fine) await sleep(50)
+  return testo()
+}
+
+/**
  * Aspetta il completamento del caricamento di un volume. Allo scadere del tempo **lo dichiara**
  * (riga `WAIT-VOLUME … (FALLITO)`, che il verificatore esterno riconosce) e risolve `false`:
  * prima risolveva in silenzio, e uno scenario che partiva con il volume a metà passava o falliva
  * per ragioni che nessun log diceva.
  */
-export function waitVolumeLoaded(volumeId: string, timeoutMs = 30000): Promise<boolean> {
+export async function waitVolumeLoaded(volumeId: string, timeoutMs = 30000): Promise<boolean> {
+  if (!(await volumeLetto(volumeId, timeoutMs))) return false
+  // Letto non vuol dire arrivato: dalla 1.4.1 il volume va alla scheda a blocchi, e i tre piani si guardano alla fine.
+  const fine = performance.now() + timeoutMs
+  while (tentativoInCorso() && performance.now() < fine) await sleep(20)
+  if (!tentativoInCorso()) return true
+  console.log(`WAIT-VOLUME: timeout dopo ${timeoutMs} ms, il volume ${volumeId} non è arrivato alla scheda (FALLITO)`)
+  return false
+}
+
+function volumeLetto(volumeId: string, timeoutMs: number): Promise<boolean> {
   // Un volume già completo in cache non emette più IMAGE_VOLUME_LOADING_COMPLETED: aspettarlo
   // era un'attesa piena di 30 s che nessuno vedeva (la prima esecuzione con il timeout dichiarato
   // l'ha mostrato su `scenarioMipEFinestra`, che rientra in MPR sulla stessa serie).

@@ -8,9 +8,11 @@
 // file si spedisce: **nessun campo porta dati del paziente** — niente nomi, identificativi,
 // date, UID né descrizioni di serie. Solo numeri, versioni e il nome del renderer WebGL. Nel
 // testo non compaiono barre ("/", `\`): la redazione dei percorsi del main ne farebbe segnaposto.
-import { Enums, getConfiguration, getRenderingCapabilities, version as versioneCornerstone, cache } from '@cornerstonejs/core'
+import { Enums, getConfiguration, getRenderingCapabilities, version as versioneCornerstone, cache, type Types } from '@cornerstonejs/core'
 import { state } from './state'
 import { volumeIdFor } from './mpr'
+import { limiteTexture3D } from './scheda'
+import { volumeSullaScheda } from './tentativo-mpr'
 
 type Valore = string | number | boolean | null | undefined
 
@@ -70,20 +72,38 @@ export function zoomDeiPiani(ids: readonly string[], leggi: (id: string) => numb
 
 // ---- MPR-AMBIENTE -----------------------------------------------------------------------------
 
+const BYTE_PER_VOXEL: Partial<Record<string, number>> = {
+  Int8Array: 1,
+  Uint8Array: 1,
+  Uint8ClampedArray: 1,
+  Int16Array: 2,
+  Uint16Array: 2,
+  Float32Array: 4
+}
+
 /**
- * Una riga all'ingresso in MPR: dove gira il rendering. Versioni (dallo user agent e da
+ * Una riga all'ingresso in MPR, **prima** che il volume si carichi: se la scheda cade durante l'invio, il registro ha
+ * già che cosa le si stava per mandare. Dimensioni e tipo dei voxel, poi dove gira il rendering. Versioni (dallo user agent e da
  * Cornerstone), renderer WebGL come lo dichiara il driver (contiene il nome della GPU e di ANGLE,
  * e dice se è software: SwiftShader, llvmpipe, Microsoft Basic Render), formati di texture
  * supportati (`getRenderingCapabilities`, già calcolati e in cache), pixel dello schermo e della
  * finestra, DPR. Niente che identifichi una persona; l'identità della macchina non entra (niente
  * nome host, utente, percorsi).
  */
-export function registraAmbienteMpr(): void {
+export function registraAmbienteMpr(volume: Types.IImageVolume): void {
   try {
     const ua = navigator.userAgent
     const caps = getRenderingCapabilities()
     const cfg = getConfiguration()
+    const [colonne, righe, strati] = volume.dimensions
+    const byteVoxel = BYTE_PER_VOXEL[String(volume.dataType)] ?? 0
     diagMpr('MPR-AMBIENTE', {
+      volume: `${colonne}x${righe}x${strati}`,
+      voxel: volume.dataType,
+      volumeMB: Math.round((colonne * righe * strati * byteVoxel) / 1024 ** 2),
+      immagini: volume.imageIds.length,
+      inMemoria: volume.imageIds.filter((id) => cache.isLoaded(id)).length,
+      memoriaImmaginiMB: Math.round(cache.getCacheSize() / 1024 ** 2),
       electron: /Electron\/([\d.]+)/.exec(ua)?.[1],
       chromium: /Chrome\/([\d.]+)/.exec(ua)?.[1],
       cornerstone: versioneCornerstone,
@@ -93,6 +113,7 @@ export function registraAmbienteMpr(): void {
       renderer: caps.renderer,
       rasterizzatore: caps.softwareRasterizer ? 'software' : 'hardware',
       texturaMax: caps.maxTextureSize,
+      limite3D: limiteTexture3D(),
       norm16: caps.norm16,
       norm16Lineare: caps.norm16Linear,
       float: caps.float,
@@ -199,14 +220,13 @@ function chiudi(esito?: string): void {
   const eventi = g.camera + g.voi + g.render
   if (eventi < 2 || righeGesto >= MAX_RIGHE_GESTO) return
   righeGesto++
-  const volume = cache.getVolume(g.volumeId)
   diagMpr('MPR-GESTO', {
     tipo: g.tipo,
     piano: g.piano,
     mip: g.mip,
-    // lo stato del volume è quello al momento della chiusura (si completa durante il gesto), ma del
+    // completo sulla scheda, non solo letto; lo stato è quello al momento della chiusura (si completa durante il gesto), ma del
     // volume del gesto, non di quello di una sessione successiva
-    volumeCompleto: volume?.loadStatus?.loaded === true,
+    volumeCompleto: volumeSullaScheda(g.volumeId),
     ...(esito ? { esito } : {}),
     durataMs: g.ultimo - g.t0,
     eventiCamera: g.camera,

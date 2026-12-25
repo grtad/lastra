@@ -227,6 +227,38 @@ export function perOgniStrumento(gruppi: readonly string[], fn: (istanza: unknow
   }
 }
 
+/**
+ * Le misure cominciate e non finite (un angolo con due punti su tre). Cornerstone le registra al primo clic e annullando
+ * il gesto le dichiara concluse: chi conserva le misure deve toglierle da sé.
+ */
+// CS-AGGANCIO(68): `editData.newAnnotation` delle istanze di misura, vero solo dalla creazione alla fine del gesto — verifica: `tools` `tools/annotation/{Length,Angle,CobbAngle,Probe}Tool.js` (`addNewAnnotation`, `cancel`)
+export function misureIncompiute(gruppi: readonly string[]): string[] {
+  const uid: string[] = []
+  perOgniStrumento(gruppi, (istanza) => {
+    const e = (istanza as { editData?: { newAnnotation?: boolean; annotation?: { annotationUID?: string } } | null } | undefined)?.editData
+    if (e?.newAnnotation === true && e.annotation?.annotationUID) uid.push(e.annotation.annotationUID)
+  })
+  return uid
+}
+
+/**
+ * Un piano MPR smontato mentre `setVolumes` aspetta la lettura della finestra: al ritorno Cornerstone cerca il renderer
+ * per nome, e i nomi dei tre piani non cambiano: svuoterebbe il piano nuovo e ci metterebbe il volume di prima. Da qui il
+ * piano vecchio rifiuta, e l'ingresso superato finisce lì.
+ */
+// CS-AGGANCIO(69): `BaseVolumeViewport.setVolumes` chiama `_setVolumeActors` dopo le attese di `createVolumeActor`, e `Viewport.getRenderer` risolve il motore e il renderer per id — verifica: `core` `RenderingEngine/BaseVolumeViewport.js`, `Viewport.js`, `helpers/setDefaultVolumeVOI.js`
+export function rifiutaVolumiInRitardo(vp: unknown): void {
+  const piano = vp as { _setVolumeActors?: (attori: Array<{ uid: string }>) => void; _actors?: Map<string, unknown>; dispose?: () => void }
+  if (typeof piano._setVolumeActors !== 'function') return
+  piano._setVolumeActors = (attori) => {
+    // Ognuno tiene la texture del volume finché qualcuno non lo lascia: lo fa `dispose`, su quelli del piano.
+    piano._actors = new Map(attori.map((a) => [a.uid, a]))
+    piano.dispose?.()
+    piano._actors.clear()
+    throw new Error('piano smontato') // fuori catalogo: errore interno, l'ingresso superato lo assorbe
+  }
+}
+
 interface DisegnoInCorso {
   isDrawing?: boolean
   cancel?: (element: HTMLDivElement) => unknown
@@ -271,13 +303,13 @@ export function annullaDisegniRimasti(gruppi: readonly string[], elementi: reado
         if (el.style.cursor.startsWith('none')) cursors.elementCursor.resetElementCursor(el)
       }
     }
-    // Se `cancel` non è arrivato in fondo (o non c'è un elemento), lo stato si spegne a mano.
+    // Se `cancel` non è arrivato in fondo (o non c'è un elemento), lo stato si spegne a mano, sempre: `cancel` azzera
+    // `isDrawing` per primo e può sollevare subito dopo, e con `angleStartedNotYetCompleted` acceso lo strumento
+    // rifiuta in silenzio ogni angolo nuovo fino al riavvio.
     const resto = istanza as unknown as Record<string, unknown>
-    if (resto.isDrawing || resto.editData) {
-      resto.isDrawing = false
-      resto.editData = null
-      if ('angleStartedNotYetCompleted' in resto) resto.angleStartedNotYetCompleted = false
-    }
+    resto.isDrawing = false
+    resto.editData = null
+    if ('angleStartedNotYetCompleted' in resto) resto.angleStartedNotYetCompleted = false
     csToolsState.isInteractingWithTool = false
   })
 }

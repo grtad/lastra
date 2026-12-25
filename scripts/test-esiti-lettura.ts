@@ -179,13 +179,20 @@ test('un oggetto senza messaggio (XMLHttpRequest) non si stampa: solo il tipo', 
   assert.equal(testoErrore(undefined), '(errore senza messaggio: undefined)')
 })
 
-test('un URL dicomfs:// nel messaggio diventa [url], anche se la redazione del main non lo vedrebbe', () => {
+test('un URL dicomfs:// nel messaggio diventa [url], e lo toglie anche la redazione del main', () => {
   const url = imageIdDi('scan-1', 'C:\\Esami\\ROSSI MARIO\\TC\\IM0001')
   const t = testoErrore(new Error(`Failed to fetch ${url} (net::ERR_FAILED)`))
   assert.ok(!t.includes('ROSSI') && !t.includes('%5C'), t)
   assert.ok(t.includes('[url]'), t)
-  // La sola redazione del main lascerebbe passare il nome: è per questo che si toglie prima.
-  assert.ok(redigiPercorsi(`x ${url}`).includes('ROSSI'), 'la prova ha senso solo se la redazione da sola non basta')
+  assert.ok(!redigiPercorsi(`x ${url}`).includes('ROSSI'))
+  // L'apostrofo di un cognome o una parentesi non chiudono l'indirizzo.
+  for (const p of ["C:\\Esami\\TC\\D'ANGELO MARIO.dcm", "/Volumes/CD/DELL'ACQUA/IM1", 'C:\\Esami\\TC (1)ROSSI MARIO.dcm', "C:\\TC('1')ROSSI\\x"]) {
+    const u = imageIdDi('scan-1', p)
+    for (const m of [`imageId ${u}`, `errore su '${u}'`, `(${u}), poi basta`]) {
+      const r = redigiPercorsi(testoErrore(new Error(m)))
+      assert.ok(!/ANGELO|ACQUA|MARIO|ROSSI/.test(r), r)
+    }
+  }
   // Una sequenza con separatori codificati, senza lo schema.
   assert.ok(!testoErrore(new Error('apertura di C%3A%5CEsami%5CROSSI fallita')).includes('ROSSI'))
 })

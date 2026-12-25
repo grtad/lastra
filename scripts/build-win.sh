@@ -15,4 +15,5 @@ if ! node scripts/controlla-zip.mjs "$ZIP"; then
   echo "Controllo non superato: lo zip è $ZIP.non-valido" >&2
   exit 1
 fi
+node scripts/confronta-nomi-zip.mjs "$ZIP"
 echo "Creato $ZIP"

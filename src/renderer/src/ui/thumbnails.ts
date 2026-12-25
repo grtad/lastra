@@ -14,7 +14,7 @@
  * Nessun effetto all'importazione: l'observer si crea in `initThumbnails(listEl)`, chiamata una
  * volta in testa a `initSidebar()` prima che si registrino gli ascoltatori che possono accodare.
  */
-import { utilities as csUtils } from '@cornerstonejs/core'
+import { cache, utilities as csUtils } from '@cornerstonejs/core'
 import { cancelImageLoadSafely } from '../viewer/cs-compat'
 import type { SeriesInfo } from '../types'
 import { state } from '../viewer/state'
@@ -22,6 +22,8 @@ import { state } from '../viewer/state'
 interface ThumbnailJob {
   canvas: HTMLCanvasElement
   imageId: string
+  /** La scheda video è caduta mentre si disegnava: Cornerstone non lo concluderà mai, e il posto è già stato ridato. */
+  perso?: boolean
 }
 
 const thumbnailQueue: ThumbnailJob[] = []
@@ -30,6 +32,10 @@ let activeThumbnailLoads = 0
 // finivano dopo `cache.purgeCache()` di `closeAll`, rimettendo in cache le immagini del paziente
 // appena chiuso e tenendo occupata la testina del lettore mentre l'utente ne apre un altro.
 const inFlightThumbnailIds = new Set<string>()
+/** I lavori partiti e non conclusi, per ritrovare quelli che una caduta della scheda video lascia appesi. */
+const inVolo = new Set<ThumbnailJob>()
+/** Vero dalla caduta della scheda video al motore nuovo: nessuna miniatura parte. */
+let ferme = false
 // Contrassegno di generazione: un lavoro partito prima di una chiusura non deve più toccare
 // nulla al ritorno, nemmeno per riaccodarsi — la coda ripartirebbe da sola sul paziente chiuso.
 let thumbnailGeneration = 0
@@ -50,6 +56,7 @@ function thumbnailConcurrency(): number {
 }
 
 export function pumpThumbnailQueue(): void {
+  if (ferme) return
   while (activeThumbnailLoads < thumbnailConcurrency() && thumbnailQueue.length > 0) {
     const job = thumbnailQueue.shift() as ThumbnailJob
     if (!job.canvas.isConnected) {
@@ -66,6 +73,7 @@ export function pumpThumbnailQueue(): void {
     activeThumbnailLoads++
     const generazione = thumbnailGeneration
     inFlightThumbnailIds.add(job.imageId)
+    inVolo.add(job)
     // Promise.resolve intercetta anche un'eventuale eccezione sincrona del loader. Il finally
     // è intenzionale: una miniatura illeggibile non deve bloccare tutte quelle successive.
     void Promise.resolve()
@@ -94,6 +102,8 @@ export function pumpThumbnailQueue(): void {
         if (job.canvas.dataset.imageId === job.imageId) job.canvas.classList.add('thumb-error')
       })
       .finally(() => {
+        if (job.perso) return
+        inVolo.delete(job)
         activeThumbnailLoads--
         inFlightThumbnailIds.delete(job.imageId)
         // La coda è stata annullata mentre questa lettura era in volo: riaccodare o ridisegnare
@@ -129,6 +139,7 @@ function queueThumbnail(canvas: HTMLCanvasElement, imageId: string): void {
 }
 
 export function cancelPendingThumbnails(): void {
+  if (ferme) ridaiPosti()
   thumbnailQueue.length = 0
   pendingThumbnails.clear()
   thumbnailGeneration++
@@ -145,9 +156,47 @@ export function cancelPendingThumbnails(): void {
  * il loro `finally` libera il posto. Le canvas le sgancia la sidebar togliendo la card.
  */
 export function annullaMiniature(imageIds: Iterable<string>): void {
+  if (ferme) ridaiPosti()
   const ids = new Set(imageIds)
   for (let i = thumbnailQueue.length - 1; i >= 0; i--) if (ids.has(thumbnailQueue[i].imageId)) thumbnailQueue.splice(i, 1)
   for (const [canvas, id] of [...pendingThumbnails]) if (ids.has(id)) pendingThumbnails.delete(canvas)
+  pumpThumbnailQueue()
+}
+
+export function sospendiMiniature(): void {
+  ferme = true
+}
+
+/**
+ * Un lavoro la cui immagine è già in memoria era arrivato al disegno sul motore caduto, e non finirà: il suo posto si ridà.
+ * Uno che sta ancora leggendo finirà da sé. Va chiamata prima che una chiusura svuoti la memoria, o non si distinguono più.
+ */
+function ridaiPosti(): void {
+  for (const job of [...inVolo]) {
+    if (!cache.isLoaded(job.imageId)) continue
+    job.perso = true
+    inVolo.delete(job)
+    activeThumbnailLoads--
+    inFlightThumbnailIds.delete(job.imageId)
+    releaseThumbnailJob(job)
+    // Se aspettava ancora il suo turno, non deve disegnare insieme al lavoro nuovo: Cornerstone ne perderebbe uno.
+    cancelImageLoadSafely(job.imageId)
+  }
+}
+
+/**
+ * Le miniature dopo una caduta della scheda video, a motore nuovo (`viewer/recupero.ts`). Le miniature si rifanno tutte, quando si vedono: anche quelle già disegnate possono
+ * essere diventate vuote, perché il browser tiene le tele sulla scheda.
+ */
+export function riprendiMiniature(): void {
+  ferme = false
+  ridaiPosti()
+  for (const canvas of (thumbObserver.root as HTMLElement).querySelectorAll<HTMLCanvasElement>('canvas.thumb')) {
+    if (!canvas.dataset.imageId) continue
+    delete canvas.dataset.thumbReady
+    thumbObserver.unobserve(canvas)
+    thumbObserver.observe(canvas)
+  }
   pumpThumbnailQueue()
 }
 

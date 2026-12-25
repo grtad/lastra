@@ -47,6 +47,8 @@ import { filtraPassiEsporta, scenarioEsporta } from './scenari-esporta'
 import { scenarioVisualizzatore } from './scenari-visualizzatore'
 import { scenarioLingua } from './scenari-lingua'
 import { scenarioInformazioni } from './scenari-informazioni'
+import { filtraPassiGpu, scenarioGpu } from './scenari-gpu'
+import { filtraPassiVersione, scenarioVersione } from './scenari-versione'
 
 interface ScenarioSolo {
   corrisponde: (solo: string) => boolean
@@ -59,6 +61,8 @@ const nomeOBarra = (nome: string) => (solo: string): boolean => solo === nome ||
  * corrisponde gira il giro completo. Servono mentre si scrive uno scenario: non sostituiscono il giro completo.
  * `solo=chiusura-studio[/<espressione>]`, `esporta[/<espressione>]`, `chiusura-dati[/<espressione>]`: i soli passi
  * il cui tag corrisponde all'espressione. `solo=mpr-riordino` e `solo=visualizzatore`: solo il nome esatto.
+ * `solo=gpu[/<espressione>]`: i passi della scheda video (1.4.1).
+ * `solo=versione[/<espressione>]`: i passi dell'avviso di versione nuova (1.4.1).
  * `solo=lingua` vuole `DVIEW_LINGUA=en` e non fa parte del giro completo.
  * `solo=chiusura-isolata/<NOME>[/<manopola>]`: una prova in processo isolato della chiusura di uno studio, solo con
  * la barra.
@@ -89,6 +93,20 @@ const SCENARI_SOLO: ScenarioSolo[] = [
   {
     corrisponde: (solo) => solo === 'informazioni',
     esegui: (ctx) => scenarioInformazioni(ctx)
+  },
+  {
+    corrisponde: nomeOBarra('gpu'),
+    esegui: async (ctx, solo) => {
+      filtraPassiGpu(solo.split('/')[1])
+      await scenarioGpu(ctx)
+    }
+  },
+  {
+    corrisponde: nomeOBarra('versione'),
+    esegui: async (ctx, solo) => {
+      filtraPassiVersione(solo.split('/')[1])
+      await scenarioVersione(ctx)
+    }
   },
   {
     corrisponde: (solo) => solo === 'lingua',
@@ -261,6 +279,10 @@ export async function runAutorun(dirSpec: string): Promise<void> {
     await scenarioVisualizzatore(ctx)
     // Informazioni, segnalazioni e primo avvio: in coda a tutto, ad app vuota.
     await scenarioInformazioni(ctx)
+    // Versioni nuove (1.4.1).
+    await scenarioVersione(ctx)
+    // La scheda video (1.4.1): in coda a tutto, parte e finisce ad app vuota.
+    await scenarioGpu(ctx)
   } catch (err) {
     console.error('AUTORUN ERROR:', err)
     await shot('99-errore')

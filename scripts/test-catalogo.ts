@@ -41,8 +41,10 @@ const SOLO_REGISTRO = new Set([
   'main/esporta-registro.ts', // righe ESPORTAZIONE del registro: solo numeri, codici e motivi
   'main/esporta-prova.ts', // disco di prova dell'autorun (DVIEW_AUTORUN): comandi ed errori per il log, mai a schermo
   'main/media.ts', // righe RILEVAMENTO e PowerShell; il solo testo visibile (`onStatus`) passa da t()
+  'main/registro-grafica.ts', // righe GRAFICA del registro: memoria del processo grafico e sue cadute, mai a schermo
   'main/registro-redazione.ts',
   'main/scan-report.ts',
+  'main/versione-nuova.ts', // righe VERSIONE del registro e motivi; a schermo va solo l'esito, tradotto dal renderer
   'renderer/src/viewer/diagnostica-mpr.ts'
 ])
 const CHIAMATE_REGISTRO = new Set([
